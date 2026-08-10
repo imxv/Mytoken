@@ -1,0 +1,93 @@
+# MytokenBar
+
+MytokenBar 是一个 macOS 菜单栏应用，用于快速查看 MyToken 月度积分用量、剩余额度和消耗趋势。
+
+> 本项目依赖公司内网服务，仅适用于能够访问 MyToken 和 CodeFlicker 服务的用户。
+
+## 功能
+
+- 在菜单栏显示剩余百分比、已用百分比、剩余积分或已用积分
+- 展示月度配额、已用积分、剩余积分和本月时间进度
+- 分析当前消耗节奏并估算月末用量
+- 对比上月同期用量，记录并展示本月累计消耗趋势
+- 支持 1、5、15、30 分钟自动刷新和手动刷新
+- 支持开机自启、浅色/深色外观和多种菜单栏显示方式
+- 刷新失败时保留上一次成功获取的数据
+
+## 系统要求
+
+- macOS 13 Ventura 或更高版本
+- Apple Silicon Mac（Release 安装包为 arm64 架构）
+- 已连接公司网络或 VPN
+- 已通过 `codeflicker` 完成登录
+
+## 安装
+
+1. 前往 [Releases](https://github.com/imxv/Mytoken/releases/latest) 下载最新的 `MytokenBar-*-macos-arm64.zip`。
+2. 解压后将 `MytokenBar.app` 移动到“应用程序”目录。
+3. 首次启动时，右键点击应用并选择“打开”，然后确认运行。
+4. 应用启动后不会显示 Dock 图标，可在系统菜单栏中找到电量条样式的图标。
+
+Release 安装包使用 ad-hoc 签名，未经过 Apple 公证，因此首次启动可能出现 macOS 安全提示。
+
+## 登录与使用
+
+MytokenBar 会依次读取以下位置中的登录凭证：
+
+```text
+~/.codeflicker/ai-token.json
+~/.takumi/ai-token.json
+```
+
+如果应用提示未找到登录凭证，请在终端运行 `codeflicker` 并完成登录，然后返回菜单栏选择“立即刷新”。登录过期时同样需要重新完成 CodeFlicker 登录。
+
+点击菜单栏图标可以查看用量面板，并使用菜单调整：
+
+- 刷新间隔
+- 开机自启
+- 菜单栏显示内容
+- 数字显示位置
+- 打开 MyToken 用量网页
+
+## 从源码构建
+
+需要安装 Xcode Command Line Tools 和 Swift 5.9 或更高版本。
+
+```bash
+git clone https://github.com/imxv/Mytoken.git
+cd Mytoken
+./build.sh
+```
+
+构建完成后，应用位于：
+
+```text
+dist/MytokenBar.app
+```
+
+构建脚本会生成仅支持 Apple Silicon 的 release 版本，并对应用执行 ad-hoc 签名。
+
+## 数据与隐私
+
+- 登录 Token 只从本机凭证文件读取，用于请求公司内部 MyToken 用量接口
+- 应用不会把凭证写入项目目录或历史记录文件
+- 用量趋势保存在本机的 `~/Library/Application Support/MytokenBar/history.json`
+- 偏好设置通过 macOS `UserDefaults` 保存在本机
+
+## 常见问题
+
+### 提示“未找到登录凭证”
+
+运行 `codeflicker` 完成登录，再从菜单中选择“立即刷新”。
+
+### 提示“无法连接内网服务”
+
+确认已连接公司网络或 VPN，并检查 MyToken 用量网页是否可以正常访问。
+
+### 无法开启开机自启
+
+前往“系统设置 > 通用 > 登录项与扩展”，手动将 MytokenBar 添加到登录项。
+
+### 菜单栏没有显示图标
+
+MytokenBar 是菜单栏应用，不会显示 Dock 图标。菜单栏空间不足时，图标可能被系统或菜单栏管理工具隐藏。
