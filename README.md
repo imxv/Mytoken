@@ -18,6 +18,10 @@ MytokenBar 是一个 macOS 菜单栏应用，用于快速查看 MyToken 月度�
 
 ![MytokenBar 在浅色和深色菜单栏中的额度状态](docs/images/menu-bar-states.png)
 
+### 分享用量图
+
+![MytokenBar 分享用量图](docs/images/share-card.png)
+
 ### 显示方式
 
 ![MytokenBar 菜单栏数值与位置选项](docs/images/bar-options.png)
@@ -30,6 +34,7 @@ MytokenBar 是一个 macOS 菜单栏应用，用于快速查看 MyToken 月度�
 - 对比上月同期用量，记录并展示本月累计消耗趋势
 - 支持 1、5、15、30 分钟自动刷新和手动刷新
 - 支持开机自启、浅色/深色外观和多种菜单栏显示方式
+- 支持一键生成用量分享图，可复制到剪贴板或保存为 PNG
 - 刷新失败时保留上一次成功获取的数据
 
 ## 系统要求
@@ -67,6 +72,8 @@ MytokenBar 会依次读取以下位置中的登录凭证：
 - 数字显示位置
 - 打开 MyToken 用量网页
 
+用量加载成功后，面板右下角会出现复制和保存图标。复制会将 PNG 写入系统剪贴板，保存会打开文件选择器；菜单中的“复制用量图”和“保存用量图…”也提供相同功能。
+
 ## 从源码构建
 
 需要安装 Xcode Command Line Tools 和 Swift 5.9 或更高版本。
@@ -89,6 +96,7 @@ dist/MytokenBar.app
 
 - 登录 Token 只从本机凭证文件读取，用于请求公司内部 MyToken 用量接口
 - 应用不会把凭证写入项目目录或历史记录文件
+- 分享图只包含额度、趋势和数据日期，不包含登录 Token 或用户标识
 - 用量趋势保存在本机的 `~/Library/Application Support/MytokenBar/history.json`
 - 偏好设置通过 macOS `UserDefaults` 保存在本机
 

@@ -36,6 +36,22 @@ enum SelfTest {
         write(image: optionsOverview(base: preview), to: output.appendingPathComponent("bar-options.png"))
         print("BAR OPTIONS -> bar-options.png")
 
+        if let shareCard = ShareImageRenderer.pngData(dashboard: preview, series: previewHistory) {
+            let shareCardURL = output.appendingPathComponent("share-card.png")
+            do {
+                try shareCard.write(to: shareCardURL, options: .atomic)
+                let saved = try Data(contentsOf: shareCardURL)
+                print(saved == shareCard ? "SHARE SAVE OK -> share-card.png" : "SHARE SAVE FAIL")
+            } catch {
+                print("SHARE SAVE FAIL  \(error.localizedDescription)")
+            }
+
+            let testPasteboard = NSPasteboard(name: NSPasteboard.Name("com.imxv.MytokenBar.selftest"))
+            let copied = ShareImageExporter.copyPNG(shareCard, to: testPasteboard)
+                && testPasteboard.data(forType: .png) == shareCard
+            print(copied ? "SHARE COPY OK" : "SHARE COPY FAIL")
+        }
+
         exit(0)
     }
 
@@ -232,7 +248,12 @@ enum SelfTest {
     private static func panelGrid(base: Dashboard, series: [HistoryPoint]) -> NSImage {
         let model = UsageViewModel(preview: base, series: series)
         return render(
-            view: PanelView(model: model, onRefresh: {})
+            view: PanelView(
+                model: model,
+                onRefresh: {},
+                onCopyImage: { false },
+                onSaveImage: { false }
+            )
                 .background(Color(nsColor: .windowBackgroundColor))
         )
             ?? NSImage(size: NSSize(width: 1, height: 1))

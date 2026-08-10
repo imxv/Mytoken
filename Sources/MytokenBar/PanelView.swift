@@ -43,6 +43,10 @@ enum PanelColor {
 struct PanelView: View {
     @ObservedObject var model: UsageViewModel
     let onRefresh: () -> Void
+    let onCopyImage: () -> Bool
+    let onSaveImage: () -> Bool
+
+    @State private var exportFeedback: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -253,25 +257,68 @@ struct PanelView: View {
     }
 
     private var footer: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 5) {
             if model.isRefreshing {
                 ProgressView().controlSize(.small).scaleEffect(0.55).frame(width: 12, height: 12)
             }
-            Text(updatedText)
-                .font(.system(size: 9))
-                .foregroundStyle(PanelColor.tertiary)
-            Spacer()
-            Button(action: onRefresh) {
-                Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 9, weight: .semibold))
+            if let exportFeedback {
+                Label(exportFeedback, systemImage: "checkmark.circle.fill")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(Theme.current.positiveTint)
+                    .transition(.opacity)
+            } else {
+                Text(updatedText)
+                    .font(.system(size: 9))
+                    .foregroundStyle(PanelColor.tertiary)
+                    .lineLimit(1)
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(PanelColor.secondary)
-            .help("立即刷新")
+            Spacer()
+            footerButton(systemName: "doc.on.doc", help: "复制用量图", disabled: model.dashboard == nil) {
+                if onCopyImage() {
+                    showExportFeedback("已复制用量图")
+                }
+            }
+            footerButton(systemName: "square.and.arrow.down", help: "保存用量图", disabled: model.dashboard == nil) {
+                if onSaveImage() {
+                    showExportFeedback("已保存用量图")
+                }
+            }
+            footerButton(systemName: "arrow.clockwise", help: "立即刷新", action: onRefresh)
         }
         .padding(.top, 4)
         .overlay(alignment: .top) {
             Divider().opacity(0.6)
+        }
+    }
+
+    private func footerButton(
+        systemName: String,
+        help: String,
+        disabled: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 10, weight: .semibold))
+                .frame(width: 24, height: 22)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(disabled ? PanelColor.tertiary : PanelColor.secondary)
+        .disabled(disabled)
+        .help(help)
+        .accessibilityLabel(help)
+    }
+
+    private func showExportFeedback(_ message: String) {
+        withAnimation(.easeOut(duration: 0.16)) {
+            exportFeedback = message
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+            guard exportFeedback == message else { return }
+            withAnimation(.easeIn(duration: 0.16)) {
+                exportFeedback = nil
+            }
         }
     }
 

@@ -2,6 +2,7 @@ import AppKit
 import Combine
 import SwiftUI
 import ServiceManagement
+import UniformTypeIdentifiers
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -12,6 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var appearanceObserver: NSKeyValueObservation?
     private var hostingView: NSHostingView<PanelView>?
     private var launchAtLoginItem: NSMenuItem?
+    private var copyImageItem: NSMenuItem?
+    private var saveImageItem: NSMenuItem?
     private var intervalItems: [NSMenuItem] = []
     private var contentItems: [NSMenuItem] = []
     private var positionItems: [NSMenuItem] = []
@@ -58,9 +61,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
 
         let panel = NSMenuItem()
-        let hosting = NSHostingView(rootView: PanelView(model: model, onRefresh: { [weak self] in
-            self?.model.refresh()
-        }))
+        let hosting = NSHostingView(
+            rootView: PanelView(
+                model: model,
+                onRefresh: { [weak self] in self?.model.refresh() },
+                onCopyImage: { [weak self] in self?.copyUsageImage() ?? false },
+                onSaveImage: { [weak self] in self?.saveUsageImage() ?? false }
+            )
+        )
         hosting.frame = NSRect(origin: .zero, size: hosting.fittingSize)
         panel.view = hosting
         hostingView = hosting
@@ -71,6 +79,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let refresh = NSMenuItem(title: "立即刷新", action: #selector(refreshNow), keyEquivalent: "r")
         refresh.target = self
         menu.addItem(refresh)
+
+        let copyImage = NSMenuItem(title: "复制用量图", action: #selector(copyUsageImageFromMenu), keyEquivalent: "c")
+        copyImage.target = self
+        copyImageItem = copyImage
+        menu.addItem(copyImage)
+
+        let saveImage = NSMenuItem(title: "保存用量图…", action: #selector(saveUsageImageFromMenu), keyEquivalent: "s")
+        saveImage.target = self
+        saveImageItem = saveImage
+        menu.addItem(saveImage)
 
         let intervalParent = NSMenuItem(title: "刷新间隔", action: nil, keyEquivalent: "")
         let intervalMenu = NSMenu()
@@ -128,6 +146,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         launchAtLoginItem?.state = LoginItem.isEnabled ? .on : .off
+        copyImageItem?.isEnabled = model.dashboard != nil
+        saveImageItem?.isEnabled = model.dashboard != nil
         let current = Preferences.refreshMinutes
         for item in intervalItems {
             item.state = item.tag == current ? .on : .off
@@ -196,6 +216,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         model.refresh()
     }
 
+    @objc private func copyUsageImageFromMenu() {
+        _ = copyUsageImage()
+    }
+
+    @objc private func saveUsageImageFromMenu() {
+        _ = saveUsageImage()
+    }
+
     @objc private func selectInterval(_ sender: NSMenuItem) {
         Preferences.refreshMinutes = sender.tag
         scheduleTimer()
@@ -238,5 +266,57 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func quit() {
         NSApp.terminate(nil)
+    }
+
+    private func copyUsageImage() -> Bool {
+        guard let data = currentShareImageData() else {
+            showExportError("无法生成用量图，请稍后重试。")
+            return false
+        }
+
+        let wrotePNG = ShareImageExporter.copyPNG(data)
+
+        if !wrotePNG {
+            showExportError("无法写入系统剪贴板。")
+        }
+        return wrotePNG
+    }
+
+    private func saveUsageImage() -> Bool {
+        guard let dashboard = model.dashboard,
+              let data = currentShareImageData() else {
+            showExportError("无法生成用量图，请稍后重试。")
+            return false
+        }
+
+        statusItem?.menu?.cancelTracking()
+
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.png]
+        panel.canCreateDirectories = true
+        panel.isExtensionHidden = false
+        panel.nameFieldStringValue = "MytokenBar-\(dashboard.currentDate).png"
+
+        guard panel.runModal() == .OK, let url = panel.url else { return false }
+        do {
+            try data.write(to: url, options: .atomic)
+            return true
+        } catch {
+            showExportError("保存失败：\(error.localizedDescription)")
+            return false
+        }
+    }
+
+    private func currentShareImageData() -> Data? {
+        guard let dashboard = model.dashboard else { return nil }
+        return ShareImageRenderer.pngData(dashboard: dashboard, series: model.series)
+    }
+
+    private func showExportError(_ message: String) {
+        let alert = NSAlert()
+        alert.messageText = "用量图导出失败"
+        alert.informativeText = message
+        alert.alertStyle = .warning
+        alert.runModal()
     }
 }
