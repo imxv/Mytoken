@@ -13,7 +13,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var appearanceObserver: NSKeyValueObservation?
     private var hostingView: NSHostingView<PanelView>?
     private var launchAtLoginItem: NSMenuItem?
-    private var copyImageItem: NSMenuItem?
     private var saveImageItem: NSMenuItem?
     private var intervalItems: [NSMenuItem] = []
     private var contentItems: [NSMenuItem] = []
@@ -65,7 +64,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             rootView: PanelView(
                 model: model,
                 onRefresh: { [weak self] in self?.model.refresh() },
-                onCopyImage: { [weak self] in self?.copyUsageImage() ?? false },
                 onSaveImage: { [weak self] in self?.saveUsageImage() ?? false }
             )
         )
@@ -79,11 +77,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let refresh = NSMenuItem(title: "立即刷新", action: #selector(refreshNow), keyEquivalent: "r")
         refresh.target = self
         menu.addItem(refresh)
-
-        let copyImage = NSMenuItem(title: "复制用量图", action: #selector(copyUsageImageFromMenu), keyEquivalent: "c")
-        copyImage.target = self
-        copyImageItem = copyImage
-        menu.addItem(copyImage)
 
         let saveImage = NSMenuItem(title: "保存用量图…", action: #selector(saveUsageImageFromMenu), keyEquivalent: "s")
         saveImage.target = self
@@ -146,7 +139,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         launchAtLoginItem?.state = LoginItem.isEnabled ? .on : .off
-        copyImageItem?.isEnabled = model.dashboard != nil
         saveImageItem?.isEnabled = model.dashboard != nil
         let current = Preferences.refreshMinutes
         for item in intervalItems {
@@ -216,10 +208,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         model.refresh()
     }
 
-    @objc private func copyUsageImageFromMenu() {
-        _ = copyUsageImage()
-    }
-
     @objc private func saveUsageImageFromMenu() {
         _ = saveUsageImage()
     }
@@ -266,20 +254,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func quit() {
         NSApp.terminate(nil)
-    }
-
-    private func copyUsageImage() -> Bool {
-        guard let data = currentShareImageData() else {
-            showExportError("无法生成用量图，请稍后重试。")
-            return false
-        }
-
-        let wrotePNG = ShareImageExporter.copyPNG(data)
-
-        if !wrotePNG {
-            showExportError("无法写入系统剪贴板。")
-        }
-        return wrotePNG
     }
 
     private func saveUsageImage() -> Bool {

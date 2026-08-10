@@ -43,7 +43,6 @@ enum PanelColor {
 struct PanelView: View {
     @ObservedObject var model: UsageViewModel
     let onRefresh: () -> Void
-    let onCopyImage: () -> Bool
     let onSaveImage: () -> Bool
 
     @State private var exportFeedback: String?
@@ -273,11 +272,6 @@ struct PanelView: View {
                     .lineLimit(1)
             }
             Spacer()
-            footerButton(systemName: "doc.on.doc", help: "复制用量图", disabled: model.dashboard == nil) {
-                if onCopyImage() {
-                    showExportFeedback("已复制用量图")
-                }
-            }
             footerButton(systemName: "square.and.arrow.down", help: "保存用量图", disabled: model.dashboard == nil) {
                 if onSaveImage() {
                     showExportFeedback("已保存用量图")

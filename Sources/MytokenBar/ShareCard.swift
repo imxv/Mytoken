@@ -224,15 +224,3 @@ enum ShareImageRenderer {
         return bitmap.representation(using: .png, properties: [:])
     }
 }
-
-@MainActor
-enum ShareImageExporter {
-    static func copyPNG(_ data: Data, to pasteboard: NSPasteboard = .general) -> Bool {
-        pasteboard.declareTypes([.png, .tiff], owner: nil)
-        let wrotePNG = pasteboard.setData(data, forType: .png)
-        if let image = NSImage(data: data), let tiff = image.tiffRepresentation {
-            pasteboard.setData(tiff, forType: .tiff)
-        }
-        return wrotePNG
-    }
-}

@@ -46,10 +46,6 @@ enum SelfTest {
                 print("SHARE SAVE FAIL  \(error.localizedDescription)")
             }
 
-            let testPasteboard = NSPasteboard(name: NSPasteboard.Name("com.imxv.MytokenBar.selftest"))
-            let copied = ShareImageExporter.copyPNG(shareCard, to: testPasteboard)
-                && testPasteboard.data(forType: .png) == shareCard
-            print(copied ? "SHARE COPY OK" : "SHARE COPY FAIL")
         }
 
         exit(0)
@@ -251,7 +247,6 @@ enum SelfTest {
             view: PanelView(
                 model: model,
                 onRefresh: {},
-                onCopyImage: { false },
                 onSaveImage: { false }
             )
                 .background(Color(nsColor: .windowBackgroundColor))
