@@ -24,18 +24,17 @@ enum SelfTest {
             print("DATA FAIL  \(model.lastError ?? "timeout")")
         }
 
-        if let base = model.dashboard {
-            write(image: panelGrid(base: base, series: model.series), to: output.appendingPathComponent("themes-panels.png"))
-            print("PANEL GRID -> themes-panels.png")
-        }
+        let preview = previewDashboard()
+        let previewHistory = previewSeries(for: preview)
 
-        write(image: iconOverview(), to: output.appendingPathComponent("themes-icons.png"))
-        print("ICON OVERVIEW -> themes-icons.png")
+        write(image: panelGrid(base: preview, series: previewHistory), to: output.appendingPathComponent("usage-panel.png"))
+        print("USAGE PANEL -> usage-panel.png")
 
-        if let base = model.dashboard {
-            write(image: optionsOverview(base: base), to: output.appendingPathComponent("bar-options.png"))
-            print("BAR OPTIONS -> bar-options.png")
-        }
+        write(image: iconOverview(), to: output.appendingPathComponent("menu-bar-states.png"))
+        print("ICON OVERVIEW -> menu-bar-states.png")
+
+        write(image: optionsOverview(base: preview), to: output.appendingPathComponent("bar-options.png"))
+        print("BAR OPTIONS -> bar-options.png")
 
         exit(0)
     }
@@ -60,6 +59,46 @@ enum SelfTest {
             lastMonthSamePeriodUsedRatio: nil,
             showLastMonthComparison: nil
         )
+    }
+
+    private static func previewDashboard() -> Dashboard {
+        Dashboard(
+            userId: "preview",
+            monthlyQuotaCredit: 8000,
+            monthlyTotalCredit: 8000,
+            creditUsed: 3650,
+            creditAvailable: 4350,
+            availableRatio: 54.4,
+            usedRatio: 45.6,
+            currentDate: "2026-07-18",
+            currentMonthTotalDays: 31,
+            lastMonthSamePeriodDate: "2026-06-18",
+            lastMonthTotalDays: 30,
+            lastMonthQuotaCredit: 8000,
+            lastMonthSamePeriodCreditUsed: 4016,
+            lastMonthSamePeriodUsedRatio: 50.2,
+            showLastMonthComparison: true
+        )
+    }
+
+    private static func previewSeries(for dashboard: Dashboard) -> [HistoryPoint] {
+        [
+            (1, 180.0),
+            (4, 720.0),
+            (7, 1310.0),
+            (10, 1960.0),
+            (13, 2510.0),
+            (16, 3210.0),
+            (18, dashboard.creditUsed)
+        ].map { day, used in
+            HistoryPoint(
+                date: String(format: "2026-07-%02d", day),
+                day: day,
+                used: used,
+                quota: dashboard.monthlyQuotaCredit,
+                userId: dashboard.userId
+            )
+        }
     }
 
     private static func iconOverview() -> NSImage {
@@ -151,7 +190,7 @@ enum SelfTest {
         NSColor.white.setFill()
         NSRect(x: 0, y: 0, width: width, height: height).fill()
 
-        text("菜单栏显示选项组合（当前真实数据 · \(Theme.current.name)）", at: NSPoint(x: 16, y: height - 24), size: 12, weight: .bold, color: .black)
+        text("菜单栏显示选项组合（演示数据 · \(Theme.current.name)）", at: NSPoint(x: 16, y: height - 24), size: 12, weight: .bold, color: .black)
 
         var blockTop = height - 34
         for dark in [false, true] {
@@ -191,42 +230,12 @@ enum SelfTest {
     }
 
     private static func panelGrid(base: Dashboard, series: [HistoryPoint]) -> NSImage {
-        var panels: [(String, NSImage)] = []
         let model = UsageViewModel(preview: base, series: series)
-        if let rendered = render(view: PanelView(model: model, onRefresh: {})) {
-            panels.append((Theme.current.name, rendered))
-        }
-        guard let first = panels.first?.1 else { return NSImage(size: NSSize(width: 1, height: 1)) }
-
-        let captionHeight: CGFloat = 26
-        let cell = NSSize(width: first.size.width, height: first.size.height + captionHeight)
-        let columns = min(2, max(1, panels.count))
-        let rows = Int(ceil(Double(panels.count) / Double(columns)))
-        let padding: CGFloat = 12
-        let size = NSSize(
-            width: CGFloat(columns) * cell.width + padding * CGFloat(columns + 1),
-            height: CGFloat(rows) * cell.height + padding * CGFloat(rows + 1)
+        return render(
+            view: PanelView(model: model, onRefresh: {})
+                .background(Color(nsColor: .windowBackgroundColor))
         )
-
-        let canvas = NSImage(size: size)
-        canvas.lockFocus()
-        NSColor(calibratedWhite: 0.90, alpha: 1).setFill()
-        NSRect(origin: .zero, size: size).fill()
-
-        for (index, entry) in panels.enumerated() {
-            let column = index % columns
-            let row = index / columns
-            let originX = padding + CGFloat(column) * (cell.width + padding)
-            let originY = size.height - padding - CGFloat(row + 1) * cell.height - CGFloat(row) * padding
-
-            NSColor.white.setFill()
-            NSRect(x: originX, y: originY, width: cell.width, height: cell.height).fill()
-            entry.1.draw(in: NSRect(x: originX, y: originY, width: first.size.width, height: first.size.height))
-            text(entry.0, at: NSPoint(x: originX + 12, y: originY + cell.height - 19), size: 12, weight: .bold, color: .black)
-        }
-
-        canvas.unlockFocus()
-        return canvas
+            ?? NSImage(size: NSSize(width: 1, height: 1))
     }
 
     private static func text(_ string: String, at point: NSPoint, size: CGFloat, weight: NSFont.Weight, color: NSColor) {

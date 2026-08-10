@@ -4,6 +4,24 @@ MytokenBar 是一个 macOS 菜单栏应用，用于快速查看 MyToken 月度�
 
 > 本项目依赖公司内网服务，仅适用于能够访问 MyToken 和 CodeFlicker 服务的用户。
 
+## 界面预览
+
+以下截图使用演示数据，不包含真实账号或用量信息。
+
+### 用量详情
+
+<p align="center">
+  <img src="docs/images/usage-panel.png" alt="MytokenBar 用量详情面板" width="420">
+</p>
+
+### 菜单栏状态
+
+![MytokenBar 在浅色和深色菜单栏中的额度状态](docs/images/menu-bar-states.png)
+
+### 显示方式
+
+![MytokenBar 菜单栏数值与位置选项](docs/images/bar-options.png)
+
 ## 功能
 
 - 在菜单栏显示剩余百分比、已用百分比、剩余积分或已用积分
