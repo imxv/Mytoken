@@ -5,7 +5,8 @@ cd "$(dirname "$0")"
 APP_NAME="MytokenBar"
 DISPLAY_NAME="MytokenBar"
 BUNDLE_ID="com.sunmozong.mytokenbar"
-VERSION="1.0.0"
+# The release workflow injects the version from a vX.Y.Z tag.
+VERSION="${VERSION:-1.0.0}"
 DIST="$PWD/dist"
 APP="$DIST/$APP_NAME.app"
 

@@ -21,6 +21,24 @@ MytokenBar 是一个 macOS 菜单栏应用，用于快速查看 MyToken 月度�
 - 支持一键生成用量分享图并保存为 PNG
 - 刷新失败时保留上一次成功获取的数据
 
+## 体积与资源占用
+
+以下为 2026-08-10 在本机 Apple Silicon、macOS 26.6 环境下，对 arm64 release 构建的实测数据：
+
+| 指标 | 实测值 |
+| --- | --- |
+| `.app` 包体积 | 约 484 KB |
+| 主可执行文件 | 约 399 KB |
+| 常驻内存（RSS） | 约 60.8-61.8 MiB |
+
+内存数据通过启动后的菜单栏进程连续采样 5 次获得，实际数值会随 macOS、历史数据和当前刷新状态变化。应用没有额外的后台 helper 进程。
+
+## 自动构建
+
+- 向 `main` 推送或提交 Pull Request 时，GitHub Actions 会构建并提供 14 天有效的 ZIP artifact。
+- 推送符合 `vX.Y.Z` 格式的 tag 时，GitHub Actions 会自动生成 arm64 安装包并发布到 Releases。
+- Release 会将 tag 版本写入应用的 `Info.plist`，避免下载包与显示版本不一致。
+
 ## 系统要求
 
 - macOS 13 Ventura 或更高版本

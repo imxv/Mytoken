@@ -1,0 +1,62 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish macOS release
+    runs-on: macos-15
+
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v4
+
+      - name: Build release app
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          export VERSION="${VERSION#v}"
+          ./build.sh
+
+      - name: Validate version and signature
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          expected_version="${RELEASE_TAG#v}"
+          actual_version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' dist/MytokenBar.app/Contents/Info.plist)
+          test "$actual_version" = "$expected_version"
+          codesign --verify --deep --strict --verbose=2 dist/MytokenBar.app
+          file dist/MytokenBar.app/Contents/MacOS/MytokenBar | grep -q arm64
+
+      - name: Package release asset
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent \
+            dist/MytokenBar.app \
+            "$RUNNER_TEMP/MytokenBar-${RELEASE_TAG}-macos-arm64.zip"
+          unzip -t "$RUNNER_TEMP/MytokenBar-${RELEASE_TAG}-macos-arm64.zip"
+
+      - name: Create or update GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          asset="$RUNNER_TEMP/MytokenBar-${RELEASE_TAG}-macos-arm64.zip"
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$asset" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$RELEASE_TAG" "$asset" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "MytokenBar $RELEASE_TAG" \
+              --generate-notes
+          fi

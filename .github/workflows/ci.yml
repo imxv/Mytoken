@@ -1,0 +1,46 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Build macOS app
+    runs-on: macos-15
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build release app
+        run: ./build.sh
+
+      - name: Validate app bundle
+        run: |
+          codesign --verify --deep --strict --verbose=2 dist/MytokenBar.app
+          file dist/MytokenBar.app/Contents/MacOS/MytokenBar | grep -q arm64
+
+      - name: Package artifact
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent \
+            dist/MytokenBar.app \
+            "$RUNNER_TEMP/MytokenBar-${GITHUB_SHA}-macos-arm64.zip"
+          unzip -t "$RUNNER_TEMP/MytokenBar-${GITHUB_SHA}-macos-arm64.zip"
+
+      - name: Upload app package
+        uses: actions/upload-artifact@v4
+        with:
+          name: MytokenBar-${{ github.sha }}-macos-arm64
+          path: ${{ runner.temp }}/MytokenBar-${{ github.sha }}-macos-arm64.zip
+          if-no-files-found: error
+          retention-days: 14
