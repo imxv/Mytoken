@@ -1,0 +1,8 @@
+.ace-tool/
+.build/
+.codeflicker/
+.DS_Store
+.swiftpm/
+dist/
+xcuserdata/
+*.xcuserstate
