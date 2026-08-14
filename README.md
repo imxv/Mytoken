@@ -51,31 +51,23 @@ MytokenBar 是一个 macOS 菜单栏应用，用于快速查看 MyToken 月度�
 
 ### Homebrew（推荐）
 
-仓库目前为私有仓库，请先安装 [GitHub CLI](https://cli.github.com/) 并完成授权：
-
 ```bash
-gh auth login && gh auth setup-git
-```
-
-随后一键安装：
-
-```bash
-brew tap imxv/mytoken https://github.com/imxv/Mytoken.git && HOMEBREW_GITHUB_API_TOKEN="$(gh auth token)" brew install --cask mytokenbar
+brew tap imxv/mytoken https://github.com/imxv/Mytoken.git && brew install --cask mytokenbar
 ```
 
 后续可通过以下命令升级：
 
 ```bash
-brew update && HOMEBREW_GITHUB_API_TOKEN="$(gh auth token)" brew upgrade --cask mytokenbar
+brew update && brew upgrade --cask mytokenbar
 ```
 
 ### curl 一键安装
 
 ```bash
-GITHUB_TOKEN="$(gh auth token)" bash -c 'curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" https://raw.githubusercontent.com/imxv/Mytoken/main/install.sh | bash'
+curl -fsSL https://raw.githubusercontent.com/imxv/Mytoken/main/install.sh | bash
 ```
 
-安装脚本会使用 GitHub CLI 的授权访问私有 Release，检查 macOS 版本与 CPU 架构，并将最新的 `MytokenBar.app` 安装到 `/Applications`。目录不可写时会请求管理员权限。
+安装脚本会检查 macOS 版本与 CPU 架构，下载最新 Release，并将 `MytokenBar.app` 安装到 `/Applications`。目录不可写时会请求管理员权限。
 
 ### 手动安装
 

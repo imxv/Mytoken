@@ -63,22 +63,16 @@ jobs:
 
       - name: Update Homebrew cask
         env:
-          GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           version="${RELEASE_TAG#v}"
           asset="$RUNNER_TEMP/MytokenBar-${RELEASE_TAG}-macos-arm64.zip"
           sha256=$(shasum -a 256 "$asset" | awk '{print $1}')
-          asset_id=$(gh api \
-            "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" \
-            --jq ".assets[] | select(.name == \"MytokenBar-${RELEASE_TAG}-macos-arm64.zip\") | .id")
-          test -n "$asset_id"
 
           git fetch origin main
           git switch --force-create main origin/main
           sed -i '' -E "s/version \"[^\"]+\"/version \"$version\"/" Casks/mytokenbar.rb
           sed -i '' -E "s/sha256 \"[0-9a-f]+\"/sha256 \"$sha256\"/" Casks/mytokenbar.rb
-          sed -i '' -E "s|releases/assets/[0-9]+|releases/assets/$asset_id|" Casks/mytokenbar.rb
 
           if git diff --quiet -- Casks/mytokenbar.rb; then
             echo "Homebrew cask is already up to date"

@@ -20,26 +20,15 @@ echo "==> 获取最新版本"
 work_dir=$(mktemp -d "${TMPDIR:-/tmp}/mytokenbar-install.XXXXXX")
 trap 'rm -rf "$work_dir"' EXIT
 
-github_token=${GITHUB_TOKEN:-${GH_TOKEN:-}}
-if [[ -n "$github_token" ]]; then
-    command -v gh >/dev/null 2>&1 || fail "访问私有仓库需要安装 GitHub CLI (gh)"
-    release_tag=$(GH_TOKEN="$github_token" gh api "repos/$REPOSITORY/releases/latest" --jq .tag_name)
-    archive_name="$APP_NAME-$release_tag-macos-arm64.zip"
-    echo "==> 下载 $APP_NAME $release_tag"
-    GH_TOKEN="$github_token" gh release download "$release_tag" \
-        --repo "$REPOSITORY" \
-        --pattern "$archive_name" \
-        --dir "$work_dir"
-else
-    release_url=$(curl -fsSL -o /dev/null -w '%{url_effective}' \
-        "https://github.com/$REPOSITORY/releases/latest")
-    release_tag=${release_url##*/}
-    [[ "$release_tag" == v* ]] || fail "无法确定最新版本"
-    archive_name="$APP_NAME-$release_tag-macos-arm64.zip"
-    download_url="https://github.com/$REPOSITORY/releases/download/$release_tag/$archive_name"
-    echo "==> 下载 $APP_NAME $release_tag"
-    curl -fL --retry 3 --progress-bar "$download_url" -o "$work_dir/$archive_name"
-fi
+release_url=$(curl -fsSL -o /dev/null -w '%{url_effective}' \
+    "https://github.com/$REPOSITORY/releases/latest")
+release_tag=${release_url##*/}
+[[ "$release_tag" == v* ]] || fail "无法确定最新版本"
+
+archive_name="$APP_NAME-$release_tag-macos-arm64.zip"
+download_url="https://github.com/$REPOSITORY/releases/download/$release_tag/$archive_name"
+echo "==> 下载 $APP_NAME $release_tag"
+curl -fL --retry 3 --progress-bar "$download_url" -o "$work_dir/$archive_name"
 
 /usr/bin/ditto -x -k "$work_dir/$archive_name" "$work_dir/unpacked"
 
