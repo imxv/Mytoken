@@ -38,6 +38,7 @@ MytokenBar 是一个 macOS 菜单栏应用，用于快速查看 MyToken 月度�
 - 向 `main` 推送或提交 Pull Request 时，GitHub Actions 会构建并提供 14 天有效的 ZIP artifact。
 - 推送符合 `vX.Y.Z` 格式的 tag 时，GitHub Actions 会自动生成 arm64 安装包并发布到 Releases。
 - Release 会将 tag 版本写入应用的 `Info.plist`，避免下载包与显示版本不一致。
+- Release 发布成功后会自动更新仓库中的 Homebrew Cask 版本和 SHA256。
 
 ## 系统要求
 
@@ -48,10 +49,40 @@ MytokenBar 是一个 macOS 菜单栏应用，用于快速查看 MyToken 月度�
 
 ## 安装
 
+### Homebrew（推荐）
+
+仓库目前为私有仓库，请先安装 [GitHub CLI](https://cli.github.com/) 并完成授权：
+
+```bash
+gh auth login && gh auth setup-git
+```
+
+随后一键安装：
+
+```bash
+brew tap imxv/mytoken https://github.com/imxv/Mytoken.git && HOMEBREW_GITHUB_API_TOKEN="$(gh auth token)" brew install --cask mytokenbar
+```
+
+后续可通过以下命令升级：
+
+```bash
+brew update && HOMEBREW_GITHUB_API_TOKEN="$(gh auth token)" brew upgrade --cask mytokenbar
+```
+
+### curl 一键安装
+
+```bash
+GITHUB_TOKEN="$(gh auth token)" bash -c 'curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" https://raw.githubusercontent.com/imxv/Mytoken/main/install.sh | bash'
+```
+
+安装脚本会使用 GitHub CLI 的授权访问私有 Release，检查 macOS 版本与 CPU 架构，并将最新的 `MytokenBar.app` 安装到 `/Applications`。目录不可写时会请求管理员权限。
+
+### 手动安装
+
 1. 前往 [Releases](https://github.com/imxv/Mytoken/releases/latest) 下载最新的 `MytokenBar-*-macos-arm64.zip`。
 2. 解压后将 `MytokenBar.app` 移动到“应用程序”目录。
-3. 首次启动时，右键点击应用并选择“打开”，然后确认运行。
-4. 应用启动后不会显示 Dock 图标，可在系统菜单栏中找到电量条样式的图标。
+
+首次启动时，右键点击应用并选择“打开”，然后确认运行。应用启动后不会显示 Dock 图标，可在系统菜单栏中找到电量条样式的图标。
 
 Release 安装包使用 ad-hoc 签名，未经过 Apple 公证，因此首次启动可能出现 macOS 安全提示。
 
