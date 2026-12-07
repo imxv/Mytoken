@@ -2,12 +2,24 @@ import Foundation
 import SwiftUI
 
 struct TrendChart: View {
+    struct Style {
+        /// 整个图表（含坐标轴文字）的高度。
+        let height: CGFloat
+        let fontSize: CGFloat
+        let lineWidth: CGFloat
+        let dotRadius: CGFloat
+
+        static let panel = Style(height: 100, fontSize: 10, lineWidth: 2, dotRadius: 3)
+        static let share = Style(height: 176, fontSize: 11.5, lineWidth: 2.8, dotRadius: 4.5)
+    }
+
     let series: [HistoryPoint]
     let dashboard: Dashboard
-    let accent: Color
+    var style: Style = .panel
+
+    private let ink = Color.primary
 
     private var totalDays: Int { max(1, dashboard.currentMonthTotalDays) }
-    private let chartHeight: CGFloat = 64
 
     private var validSeries: [HistoryPoint] {
         series.filter { point in
@@ -47,174 +59,195 @@ struct TrendChart: View {
 
     var body: some View {
         Group {
-            if validSeries.count < 2 {
+            if validSeries.isEmpty {
                 emptyState
             } else {
-                chart
+                Canvas { context, size in
+                    draw(in: context, size: size)
+                }
+                .frame(height: style.height)
             }
         }
         .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isImage)
         .accessibilityLabel("本月累计消耗趋势")
         .accessibilityValue(accessibilitySummary)
     }
 
-    private var chart: some View {
-        VStack(spacing: 4) {
-            HStack(alignment: .top, spacing: 5) {
-                yAxis
-                canvas
-            }
-
-            HStack(spacing: 0) {
-                Text("月初")
-                Spacer()
-                Text("月末")
-            }
-            .font(.system(size: 9))
-            .monospacedDigit()
-            .foregroundStyle(PanelColor.secondary)
-            .padding(.leading, 33)
-        }
-    }
-
-    private var yAxis: some View {
-        VStack(alignment: .trailing, spacing: 0) {
-            Text(compact(yMax))
-            Spacer()
-            Text(compact(yMax / 2))
-            Spacer()
-            Text("0")
-        }
-        .font(.system(size: 8))
-        .monospacedDigit()
-        .foregroundStyle(PanelColor.secondary)
-        .frame(width: 28, height: chartHeight, alignment: .trailing)
-    }
-
     private var emptyState: some View {
-        HStack(spacing: 7) {
+        VStack(spacing: 6) {
             Image(systemName: "chart.xyaxis.line")
-                .font(.system(size: 13))
-            Text(validSeries.isEmpty ? "尚无本月趋势记录" : "已记录 1 天，积累两天后显示趋势")
-                .font(.system(size: 10))
+                .font(.system(size: style.fontSize + 7))
+            Text("尚无本月趋势记录")
+                .font(.system(size: style.fontSize + 1.5))
         }
-        .foregroundStyle(PanelColor.secondary)
-        .frame(maxWidth: .infinity, minHeight: 75, alignment: .center)
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity)
+        .frame(height: style.height)
     }
 
-    private var canvas: some View {
-        Canvas { context, size in
-            let inset = CGSize(width: 5, height: 5)
-            let plot = CGRect(
-                x: inset.width,
-                y: inset.height,
-                width: max(0, size.width - inset.width * 2),
-                height: max(0, size.height - inset.height * 2)
+    // MARK: Drawing
+
+    private func draw(in context: GraphicsContext, size: CGSize) {
+        func label(_ string: String, color: Color = .secondary, weight: Font.Weight = .regular) -> GraphicsContext.ResolvedText {
+            context.resolve(
+                Text(string)
+                    .font(.system(size: style.fontSize, weight: weight).monospacedDigit())
+                    .foregroundColor(color)
             )
+        }
 
-            func point(elapsedDay: Double, value: Double) -> CGPoint {
-                let dayRatio = min(1, max(0, elapsedDay / Double(totalDays)))
-                let valueRatio = min(1, max(0, value / yMax))
-                return CGPoint(
-                    x: plot.minX + plot.width * dayRatio,
-                    y: plot.maxY - plot.height * valueRatio
-                )
-            }
+        let ticks: [(fraction: Double, text: GraphicsContext.ResolvedText)] = [
+            (1, label(compact(yMax))),
+            (0.5, label(compact(yMax / 2))),
+            (0, label("0"))
+        ]
+        let yLabelWidth = ceil(ticks.map { $0.text.measure(in: size).width }.max() ?? 0)
+        let lineHeight = ceil(label("0").measure(in: size).height)
+        let gutter: CGFloat = 6
+        let halo = style.dotRadius * 2.2
+        let topInset = max(lineHeight / 2, halo)
+        let bottomInset = lineHeight + 5
 
-            for fraction in [0.0, 0.5, 1.0] {
-                let y = plot.maxY - plot.height * fraction
-                var grid = Path()
-                grid.move(to: CGPoint(x: plot.minX, y: y))
-                grid.addLine(to: CGPoint(x: plot.maxX, y: y))
-                context.stroke(grid, with: .color(PanelColor.secondary.opacity(0.14)), lineWidth: 1)
-            }
+        let plot = CGRect(
+            x: yLabelWidth + gutter,
+            y: topInset,
+            width: max(1, size.width - yLabelWidth - gutter - halo),
+            height: max(1, size.height - topInset - bottomInset)
+        )
 
-            let todayX = point(elapsedDay: currentElapsedDays, value: 0).x
-            var today = Path()
-            today.move(to: CGPoint(x: todayX, y: plot.minY))
-            today.addLine(to: CGPoint(x: todayX, y: plot.maxY))
+        func point(elapsedDay: Double, value: Double) -> CGPoint {
+            let dayRatio = min(1, max(0, elapsedDay / Double(totalDays)))
+            let valueRatio = min(1, max(0, value / yMax))
+            return CGPoint(
+                x: plot.minX + plot.width * dayRatio,
+                y: plot.maxY - plot.height * valueRatio
+            )
+        }
+
+        func line(from start: CGPoint, to end: CGPoint) -> Path {
+            var path = Path()
+            path.move(to: start)
+            path.addLine(to: end)
+            return path
+        }
+
+        // 横向网格与纵轴刻度
+        for tick in ticks {
+            let y = plot.maxY - plot.height * tick.fraction
             context.stroke(
-                today,
-                with: .color(PanelColor.secondary.opacity(0.26)),
-                style: StrokeStyle(lineWidth: 1, dash: [2, 2])
+                line(from: CGPoint(x: plot.minX, y: y), to: CGPoint(x: plot.maxX, y: y)),
+                with: .color(Color.primary.opacity(tick.fraction == 0 ? 0.16 : 0.07)),
+                lineWidth: tick.fraction == 0 ? 1 : 0.75
+            )
+            context.draw(tick.text, at: CGPoint(x: plot.minX - gutter, y: y), anchor: .trailing)
+        }
+
+        // 今天 / 数据日期
+        let todayX = point(elapsedDay: currentElapsedDays, value: 0).x
+        context.stroke(
+            line(from: CGPoint(x: todayX, y: plot.minY), to: CGPoint(x: todayX, y: plot.maxY)),
+            with: .color(Color.primary.opacity(0.2)),
+            style: StrokeStyle(lineWidth: 1, dash: [2, 2.5])
+        )
+
+        // 匀速基准与配额线
+        if safeQuota > 0 {
+            context.stroke(
+                line(
+                    from: CGPoint(x: plot.minX, y: plot.maxY),
+                    to: point(elapsedDay: Double(totalDays), value: safeQuota)
+                ),
+                with: .color(Color.primary.opacity(0.32)),
+                style: StrokeStyle(lineWidth: max(1.2, style.lineWidth * 0.55), lineCap: .round, dash: [3.5, 3.5])
             )
 
-            if safeQuota > 0 {
-                var pace = Path()
-                pace.move(to: CGPoint(x: plot.minX, y: plot.maxY))
-                pace.addLine(to: point(elapsedDay: Double(totalDays), value: safeQuota))
+            if yMax > safeQuota {
+                let quotaY = point(elapsedDay: 0, value: safeQuota).y
                 context.stroke(
-                    pace,
-                    with: .color(PanelColor.secondary.opacity(0.68)),
-                    style: StrokeStyle(lineWidth: 1.2, dash: [4, 3])
+                    line(from: CGPoint(x: plot.minX, y: quotaY), to: CGPoint(x: plot.maxX, y: quotaY)),
+                    with: .color(ink.opacity(0.5)),
+                    style: StrokeStyle(lineWidth: 1, dash: [2, 2])
                 )
-
-                if yMax > safeQuota {
-                    let quotaY = point(elapsedDay: 0, value: safeQuota).y
-                    var quota = Path()
-                    quota.move(to: CGPoint(x: plot.minX, y: quotaY))
-                    quota.addLine(to: CGPoint(x: plot.maxX, y: quotaY))
-                    context.stroke(
-                        quota,
-                        with: .color(accent.opacity(0.72)),
-                        style: StrokeStyle(lineWidth: 1, dash: [2, 2])
-                    )
-                    context.draw(
-                        Text("配额")
-                            .font(.system(size: 8, weight: .medium))
-                            .foregroundColor(accent),
-                        at: CGPoint(x: plot.maxX - 2, y: quotaY - 2),
-                        anchor: .bottomTrailing
-                    )
-                }
-            }
-
-            var coords = validSeries.map {
-                point(elapsedDay: $0.elapsedMonthDays, value: $0.used)
-            }
-            if let first = validSeries.first, first.elapsedMonthDays > 0 && first.elapsedMonthDays <= 1 {
-                coords.insert(point(elapsedDay: 0, value: 0), at: 0)
-            }
-
-            if coords.count > 1 {
-                var area = Path()
-                area.move(to: CGPoint(x: coords[0].x, y: plot.maxY))
-                for coord in coords { area.addLine(to: coord) }
-                area.addLine(to: CGPoint(x: coords[coords.count - 1].x, y: plot.maxY))
-                area.closeSubpath()
-                context.fill(
-                    area,
-                    with: .linearGradient(
-                        Gradient(colors: [accent.opacity(0.18), accent.opacity(0.02)]),
-                        startPoint: CGPoint(x: plot.midX, y: plot.minY),
-                        endPoint: CGPoint(x: plot.midX, y: plot.maxY)
-                    )
-                )
-
-                var stroke = Path()
-                stroke.addLines(coords)
-                context.stroke(
-                    stroke,
-                    with: .color(accent),
-                    style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round)
-                )
-            }
-
-            if let last = coords.last {
-                let dot = CGRect(x: last.x - 3, y: last.y - 3, width: 6, height: 6)
-                context.fill(Circle().path(in: dot), with: .color(accent))
-                context.stroke(
-                    Circle().path(in: dot.insetBy(dx: -1.2, dy: -1.2)),
-                    with: .color(Color(nsColor: .windowBackgroundColor)),
-                    lineWidth: 1.6
+                // 放在远离今天数据点的一侧，避免与端点重叠。
+                let labelOnLeft = point(elapsedDay: currentElapsedDays, value: 0).x > plot.midX
+                context.draw(
+                    label("配额", color: ink, weight: .semibold),
+                    at: CGPoint(x: labelOnLeft ? plot.minX + 4 : plot.maxX - 2, y: quotaY - 2),
+                    anchor: labelOnLeft ? .bottomLeading : .bottomTrailing
                 )
             }
         }
-        .frame(height: chartHeight)
+
+        // 实际累计曲线
+        var coords = validSeries.map {
+            point(elapsedDay: $0.elapsedMonthDays, value: $0.used)
+        }
+        if let first = validSeries.first, first.elapsedMonthDays > 0 && first.elapsedMonthDays <= 1 {
+            coords.insert(point(elapsedDay: 0, value: 0), at: 0)
+        }
+
+        if coords.count > 1 {
+            var area = Path()
+            area.move(to: CGPoint(x: coords[0].x, y: plot.maxY))
+            for coord in coords { area.addLine(to: coord) }
+            area.addLine(to: CGPoint(x: coords[coords.count - 1].x, y: plot.maxY))
+            area.closeSubpath()
+            context.fill(
+                area,
+                with: .linearGradient(
+                    Gradient(colors: [ink.opacity(0.14), ink.opacity(0.01)]),
+                    startPoint: CGPoint(x: plot.midX, y: plot.minY),
+                    endPoint: CGPoint(x: plot.midX, y: plot.maxY)
+                )
+            )
+
+            var stroke = Path()
+            stroke.addLines(coords)
+            context.stroke(
+                stroke,
+                with: .color(ink),
+                style: StrokeStyle(lineWidth: style.lineWidth, lineCap: .round, lineJoin: .round)
+            )
+        }
+
+        if let last = coords.last {
+            let haloRect = CGRect(x: last.x - halo, y: last.y - halo, width: halo * 2, height: halo * 2)
+            context.fill(Circle().path(in: haloRect), with: .color(ink.opacity(0.14)))
+            let r = style.dotRadius
+            context.fill(
+                Circle().path(in: CGRect(x: last.x - r, y: last.y - r, width: r * 2, height: r * 2)),
+                with: .color(ink)
+            )
+        }
+
+        // 横轴：月初 · 今天 · 月末，今天靠边时让位
+        let axisY = plot.maxY + 5
+        let start = label("月初")
+        let end = label("月末")
+        let today = label(
+            dashboard.isCurrentDate ? "今天" : "\(dashboard.dayOfMonth) 日",
+            color: Color.primary.opacity(0.75),
+            weight: .medium
+        )
+        let startWidth = start.measure(in: size).width
+        let endWidth = end.measure(in: size).width
+        let todayWidth = today.measure(in: size).width
+        let todayMinX = min(max(todayX - todayWidth / 2, plot.minX), plot.maxX - todayWidth)
+
+        context.draw(today, at: CGPoint(x: todayMinX, y: axisY), anchor: .topLeading)
+        if todayMinX > plot.minX + startWidth + 6 {
+            context.draw(start, at: CGPoint(x: plot.minX, y: axisY), anchor: .topLeading)
+        }
+        if todayMinX + todayWidth < plot.maxX - endWidth - 6 {
+            context.draw(end, at: CGPoint(x: plot.maxX, y: axisY), anchor: .topTrailing)
+        }
     }
+
+    // MARK: Helpers
 
     private var accessibilitySummary: String {
-        guard validSeries.count >= 2 else {
+        guard !validSeries.isEmpty else {
             return "历史数据不足。当前累计消耗 \(Int(safeUsed)) 积分。"
         }
 
@@ -230,11 +263,13 @@ struct TrendChart: View {
         return (steps.first(where: { $0 >= normalized }) ?? 10) * magnitude
     }
 
+    /// 三个刻度用同一单位（按中间刻度选），不会出现「1万 / 5k」混排。
     private func compact(_ value: Double) -> String {
-        if value >= 10_000 {
+        let reference = yMax / 2
+        if reference >= 10_000 {
             return compact(value / 10_000, suffix: "万")
         }
-        if value >= 1_000 {
+        if reference >= 1_000 {
             return compact(value / 1_000, suffix: "k")
         }
         return String(format: "%.0f", value)

@@ -27,7 +27,7 @@ enum SelfTest {
         let preview = previewDashboard()
         let previewHistory = previewSeries(for: preview)
 
-        write(image: panelGrid(base: preview, series: previewHistory), to: output.appendingPathComponent("usage-panel.png"))
+        write(image: panelGallery(base: preview, series: previewHistory), to: output.appendingPathComponent("usage-panel.png"))
         print("USAGE PANEL -> usage-panel.png")
 
         write(image: iconOverview(), to: output.appendingPathComponent("menu-bar-states.png"))
@@ -36,6 +36,8 @@ enum SelfTest {
         write(image: optionsOverview(base: preview), to: output.appendingPathComponent("bar-options.png"))
         print("BAR OPTIONS -> bar-options.png")
 
+        // 分享图必须始终是浅色：故意在深色外观下渲染，回归检查颜色没有跟随系统。
+        NSApp.appearance = NSAppearance(named: .darkAqua)
         if let shareCard = ShareImageRenderer.pngData(dashboard: preview, series: previewHistory) {
             let shareCardURL = output.appendingPathComponent("share-card.png")
             do {
@@ -93,6 +95,49 @@ enum SelfTest {
         )
     }
 
+    /// 月初消耗过快、即将告急的场景，覆盖超额预计与上月对比。
+    private static func criticalPreviewDashboard() -> Dashboard {
+        Dashboard(
+            userId: "preview",
+            monthlyQuotaCredit: 8000,
+            monthlyTotalCredit: 8000,
+            creditUsed: 6579.5,
+            creditAvailable: 1420.5,
+            availableRatio: 17.8,
+            usedRatio: 82.2,
+            currentDate: "2026-07-10",
+            currentMonthTotalDays: 31,
+            lastMonthSamePeriodDate: "2026-06-10",
+            lastMonthTotalDays: 30,
+            lastMonthQuotaCredit: 8000,
+            lastMonthSamePeriodCreditUsed: 0,
+            lastMonthSamePeriodUsedRatio: 0,
+            showLastMonthComparison: true
+        )
+    }
+
+    private static func criticalPreviewSeries(for dashboard: Dashboard) -> [HistoryPoint] {
+        [
+            (1, 160.0),
+            (2, 1520.0),
+            (3, 2240.0),
+            (5, 2980.0),
+            (6, 3420.0),
+            (7, 3900.0),
+            (8, 4240.0),
+            (9, 6560.0),
+            (10, dashboard.creditUsed)
+        ].map { day, used in
+            HistoryPoint(
+                date: String(format: "2026-07-%02d", day),
+                day: day,
+                used: used,
+                quota: dashboard.monthlyQuotaCredit,
+                userId: dashboard.userId
+            )
+        }
+    }
+
     private static func previewSeries(for dashboard: Dashboard) -> [HistoryPoint] {
         [
             (1, 180.0),
@@ -121,17 +166,18 @@ enum SelfTest {
         let labelWidth: CGFloat = 240
         let width = columnWidth * 2 + labelWidth
         let header: CGFloat = 34
-        let theme = Theme.current
         let height = rowHeight + header
 
         var prepared: [(dark: Bool, icons: [NSImage])] = []
         for dark in [false, true] {
             let icons = [68.0, 34.0, 15.0].map { ratio in
-                StatusIcon.menuBar(
-                    dashboard: mock(availableRatio: ratio),
-                    failed: false,
-                    content: .remainingPercent,
-                    position: .inside,
+                tinted(
+                    StatusIcon.menuBar(
+                        dashboard: mock(availableRatio: ratio),
+                        failed: false,
+                        content: .remainingPercent,
+                        position: .inside
+                    ),
                     dark: dark
                 )
             }
@@ -150,7 +196,7 @@ enum SelfTest {
 
         text("浅色菜单栏", at: NSPoint(x: 22, y: height - 24), size: 10, weight: .semibold, color: NSColor(calibratedWhite: 0.4, alpha: 1))
         text("深色菜单栏", at: NSPoint(x: columnWidth + 22, y: height - 24), size: 10, weight: .semibold, color: NSColor(calibratedWhite: 0.72, alpha: 1))
-        text("方案（充足 / 偏紧 / 告急）", at: NSPoint(x: columnWidth * 2 + 18, y: height - 24), size: 10, weight: .semibold, color: NSColor(calibratedWhite: 0.4, alpha: 1))
+        text("配色（剩余 68% / 34% / 15%）", at: NSPoint(x: columnWidth * 2 + 18, y: height - 24), size: 10, weight: .semibold, color: NSColor(calibratedWhite: 0.4, alpha: 1))
 
         let y = height - header - rowHeight
         for (index, dark) in [false, true].enumerated() {
@@ -163,8 +209,8 @@ enum SelfTest {
                 x += size.width + gap
             }
         }
-        text(theme.name, at: NSPoint(x: columnWidth * 2 + 18, y: y + rowHeight / 2 + 2), size: 12, weight: .semibold, color: .black)
-        text(theme.summary, at: NSPoint(x: columnWidth * 2 + 18, y: y + rowHeight / 2 - 14), size: 9, weight: .regular, color: NSColor(calibratedWhite: 0.45, alpha: 1))
+        text(Theme.name, at: NSPoint(x: columnWidth * 2 + 18, y: y + rowHeight / 2 + 2), size: 12, weight: .semibold, color: .black)
+        text(Theme.summary, at: NSPoint(x: columnWidth * 2 + 18, y: y + rowHeight / 2 - 14), size: 9, weight: .regular, color: NSColor(calibratedWhite: 0.45, alpha: 1))
         NSColor(calibratedWhite: 0.88, alpha: 1).setFill()
         NSRect(x: columnWidth * 2, y: y, width: labelWidth, height: 0.6).fill()
 
@@ -186,11 +232,13 @@ enum SelfTest {
         for dark in [false, true] {
             for content in BarValueContent.allCases {
                 for position in BarValuePosition.allCases {
-                    cells["\(dark)-\(content.rawValue)-\(position.rawValue)"] = StatusIcon.menuBar(
-                        dashboard: base,
-                        failed: false,
-                        content: content,
-                        position: position,
+                    cells["\(dark)-\(content.rawValue)-\(position.rawValue)"] = tinted(
+                        StatusIcon.menuBar(
+                            dashboard: base,
+                            failed: false,
+                            content: content,
+                            position: position
+                        ),
                         dark: dark
                     )
                 }
@@ -202,7 +250,7 @@ enum SelfTest {
         NSColor.white.setFill()
         NSRect(x: 0, y: 0, width: width, height: height).fill()
 
-        text("菜单栏显示选项组合（演示数据 · \(Theme.current.name)）", at: NSPoint(x: 16, y: height - 24), size: 12, weight: .bold, color: .black)
+        text("菜单栏显示选项组合（演示数据 · \(Theme.name)）", at: NSPoint(x: 16, y: height - 24), size: 12, weight: .bold, color: .black)
 
         var blockTop = height - 34
         for dark in [false, true] {
@@ -241,17 +289,61 @@ enum SelfTest {
         return image
     }
 
-    private static func panelGrid(base: Dashboard, series: [HistoryPoint]) -> NSImage {
-        let model = UsageViewModel(preview: base, series: series)
-        return render(
-            view: PanelView(
-                model: model,
-                onRefresh: {},
-                onSaveImage: { false }
-            )
-                .background(Color(nsColor: .windowBackgroundColor))
-        )
-            ?? NSImage(size: NSSize(width: 1, height: 1))
+    /// 面板预览：列为浅色 / 深色，行为充足、告急且刷新失败、首次读取失败三种状态。
+    private static func panelGallery(base: Dashboard, series: [HistoryPoint]) -> NSImage {
+        let critical = criticalPreviewDashboard()
+        let models = [
+            UsageViewModel(preview: base, series: series),
+            UsageViewModel(
+                preview: critical,
+                series: criticalPreviewSeries(for: critical),
+                error: "无法连接内网服务，请确认已连接公司网络"
+            ),
+            UsageViewModel(preview: nil, series: [], error: UsageError.http(401).errorDescription)
+        ]
+
+        let columns: [[NSImage]] = [false, true].map { dark in
+            models.compactMap { model in
+                // 与实际弹出的面板完全一致：同一个带圆角、描边和不透明底色的外壳。
+                render(view: StatusPanelContent(model: model, actions: PanelActions()), dark: dark)
+            }
+        }
+        NSApp.appearance = NSAppearance(named: .aqua)
+
+        let gap: CGFloat = 20
+        let columnWidth = columns.flatMap { $0 }.map(\.size.width).max() ?? 1
+        let columnHeights = columns.map { images in
+            images.map(\.size.height).reduce(0, +) + gap * CGFloat(max(0, images.count - 1))
+        }
+        let width = columnWidth * CGFloat(columns.count) + gap * CGFloat(columns.count + 1)
+        let height = (columnHeights.max() ?? 1) + gap * 2
+
+        let image = NSImage(size: NSSize(width: width, height: height))
+        image.lockFocus()
+        NSColor(calibratedWhite: 0.55, alpha: 1).setFill()
+        NSRect(x: 0, y: 0, width: width, height: height).fill()
+        for (index, images) in columns.enumerated() {
+            var top = height - gap
+            let x = gap + CGFloat(index) * (columnWidth + gap)
+            for panel in images {
+                top -= panel.size.height
+                panel.draw(in: NSRect(x: x, y: top, width: panel.size.width, height: panel.size.height))
+                top -= gap
+            }
+        }
+        image.unlockFocus()
+        return image
+    }
+
+    /// 模板图在菜单栏外不会自动着色，预览时按浅色 / 深色菜单栏手动上色。
+    private static func tinted(_ template: NSImage, dark: Bool) -> NSImage {
+        let color = dark ? NSColor(white: 1, alpha: 0.9) : NSColor(white: 0, alpha: 0.85)
+        return NSImage(size: template.size, flipped: false) { rect in
+            template.draw(in: rect)
+            color.set()
+            rect.fill(using: .sourceAtop)
+            return true
+        }
     }
 
     private static func text(_ string: String, at point: NSPoint, size: CGFloat, weight: NSFont.Weight, color: NSColor) {
@@ -261,8 +353,8 @@ enum SelfTest {
         ).draw(at: point)
     }
 
-    private static func render<V: View>(view: V) -> NSImage? {
-        let appearance = NSAppearance(named: .aqua) ?? NSApp.effectiveAppearance
+    private static func render<V: View>(view: V, dark: Bool = false) -> NSImage? {
+        let appearance = NSAppearance(named: dark ? .darkAqua : .aqua) ?? NSApp.effectiveAppearance
         NSApp.appearance = appearance
 
         let hosting = NSHostingView(rootView: view)

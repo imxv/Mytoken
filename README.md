@@ -7,8 +7,10 @@ MytokenBar 是一个 macOS 菜单栏应用，用于快速查看 MyToken 月度�
 ## 界面预览
 
 <p align="center">
-  <img src="docs/images/app-preview.png" alt="MytokenBar 实际运行效果" width="420">
+  <img src="docs/images/app-preview.png" alt="MytokenBar 用量面板，白色与黑色主题" width="600">
 </p>
+
+左列为白色主题、右列为黑色主题；三行依次为额度充足、额度告急且刷新失败、登录失效时的面板。
 
 ## 功能
 
@@ -17,21 +19,23 @@ MytokenBar 是一个 macOS 菜单栏应用，用于快速查看 MyToken 月度�
 - 分析当前消耗节奏并估算月末用量
 - 对比上月同期用量，记录并展示本月累计消耗趋势
 - 支持 1、5、15、30 分钟自动刷新和手动刷新
-- 支持开机自启、浅色/深色外观和多种菜单栏显示方式
+- 黑白单色设计，菜单栏图标随菜单栏自动适配浅色/深色
+- 面板为不透明窗口，主题可选跟随系统、白色或黑色
+- 支持开机自启和多种菜单栏显示方式
 - 支持一键生成用量分享图并保存为 PNG
 - 刷新失败时保留上一次成功获取的数据
 
 ## 体积与资源占用
 
-以下为 2026-08-10 在本机 Apple Silicon、macOS 26.6 环境下，对 arm64 release 构建的实测数据：
+以下为 2026-12-07 在本机 Apple Silicon、macOS 27.0.1 环境下，对 arm64 release 构建的实测数据：
 
 | 指标 | 实测值 |
 | --- | --- |
-| `.app` 包体积 | 约 484 KB |
-| 主可执行文件 | 约 399 KB |
-| 常驻内存（RSS） | 约 60.8-61.8 MiB |
+| `.app` 包体积 | 约 540 KB |
+| 主可执行文件 | 约 455 KB |
+| 常驻内存（RSS） | 约 65-78 MiB |
 
-内存数据通过启动后的菜单栏进程连续采样 5 次获得，实际数值会随 macOS、历史数据和当前刷新状态变化。应用没有额外的后台 helper 进程。
+内存数据为多次启动菜单栏进程、待数据读取完成后连续采样 5 次的范围，实际数值会随 macOS、历史数据和当前刷新状态变化。应用没有额外的后台 helper 进程。
 
 ## 自动构建
 
@@ -51,14 +55,30 @@ MytokenBar 是一个 macOS 菜单栏应用，用于快速查看 MyToken 月度�
 
 ### Homebrew（推荐）
 
+本仓库自带 Homebrew Cask（位于 `Casks/` 目录），直接把本仓库添加为 tap 即可，不需要额外的仓库。
+
+首次安装先添加 tap，只需执行一次：
+
 ```bash
-brew tap imxv/mytoken https://github.com/imxv/Mytoken.git && brew install --cask mytokenbar
+brew tap imxv/mytoken https://github.com/imxv/Mytoken.git
 ```
 
-后续可通过以下命令升级：
+然后安装：
+
+```bash
+brew install --cask mytokenbar
+```
+
+每次发布新版本后，Release 流程会自动更新 Cask 的版本号和 SHA256，可通过以下命令升级：
 
 ```bash
 brew update && brew upgrade --cask mytokenbar
+```
+
+卸载（追加 `--zap` 会同时删除用量趋势记录和偏好设置）：
+
+```bash
+brew uninstall --cask mytokenbar
 ```
 
 ### curl 一键安装
@@ -74,9 +94,17 @@ curl -fsSL https://raw.githubusercontent.com/imxv/Mytoken/main/install.sh | bash
 1. 前往 [Releases](https://github.com/imxv/Mytoken/releases/latest) 下载最新的 `MytokenBar-*-macos-arm64.zip`。
 2. 解压后将 `MytokenBar.app` 移动到“应用程序”目录。
 
-首次启动时，右键点击应用并选择“打开”，然后确认运行。应用启动后不会显示 Dock 图标，可在系统菜单栏中找到电量条样式的图标。
+### 首次启动
 
-Release 安装包使用 ad-hoc 签名，未经过 Apple 公证，因此首次启动可能出现 macOS 安全提示。
+应用启动后不会显示 Dock 图标，可在系统菜单栏中找到电量条样式的图标。
+
+Release 安装包使用 ad-hoc 签名，未经过 Apple 公证。通过 Homebrew 或浏览器下载安装后，首次打开可能被 macOS 拦截。此时打开“系统设置 › 隐私与安全性”，在页面下方点击“仍要打开”；也可以在终端移除隔离属性后再打开：
+
+```bash
+xattr -dr com.apple.quarantine /Applications/MytokenBar.app
+```
+
+使用 curl 一键安装时不会附加隔离属性，通常不会出现该提示。
 
 ## 登录与使用
 
@@ -87,17 +115,20 @@ MytokenBar 会依次读取以下位置中的登录凭证：
 ~/.takumi/ai-token.json
 ```
 
-如果应用提示未找到登录凭证，请在终端运行 `codeflicker` 并完成登录，然后返回菜单栏选择“立即刷新”。登录过期时同样需要重新完成 CodeFlicker 登录。
+如果应用提示未找到登录凭证，请在终端运行 `codeflicker` 并完成登录，然后点击面板右下角的刷新按钮。登录过期时同样需要重新完成 CodeFlicker 登录。
 
-点击菜单栏图标可以查看用量面板，并使用菜单调整：
+点击菜单栏图标可以查看用量面板。点击面板右下角的“⋯”按钮，或右键点击菜单栏图标，打开设置菜单调整：
 
 - 刷新间隔
 - 开机自启
 - 菜单栏显示内容
 - 数字显示位置
+- 面板主题（跟随系统、白色、黑色）
 - 打开 MyToken 用量网页
 
-用量加载成功后，面板右下角会出现保存图标。点击后会打开文件选择器，将用量图保存为 PNG；菜单中的“保存用量图…”也提供相同功能。
+用量加载成功后，面板右下角的保存图标可用。点击后会打开文件选择器，将用量图保存为 PNG；设置菜单中的“保存用量图…”也提供相同功能。
+
+面板打开时可使用快捷键：`⌘R` 刷新、`⌘S` 保存用量图、`⌘,` 打开设置菜单、`Esc` 或 `⌘W` 关闭面板、`⌘Q` 退出应用。
 
 ## 从源码构建
 
@@ -129,7 +160,7 @@ dist/MytokenBar.app
 
 ### 提示“未找到登录凭证”
 
-运行 `codeflicker` 完成登录，再从菜单中选择“立即刷新”。
+运行 `codeflicker` 完成登录，再点击面板右下角的刷新按钮。
 
 ### 提示“无法连接内网服务”
 

@@ -1,22 +1,7 @@
 import AppKit
 import SwiftUI
 
-private let shareCreditFormatter: NumberFormatter = {
-    let formatter = NumberFormatter()
-    formatter.numberStyle = .decimal
-    formatter.maximumFractionDigits = 1
-    formatter.minimumFractionDigits = 0
-    return formatter
-}()
-
-private func shareCredits(_ value: Double) -> String {
-    shareCreditFormatter.string(from: NSNumber(value: value)) ?? String(format: "%.0f", value)
-}
-
-private func sharePercent(_ value: Double) -> String {
-    String(format: "%.1f%%", value)
-}
-
+/// 导出的分享图。黑白配色，无论系统外观如何都固定为浅色。
 struct ShareCardView: View {
     let dashboard: Dashboard
     let series: [HistoryPoint]
@@ -25,187 +10,129 @@ struct ShareCardView: View {
         UsageLevel.from(availableRatio: dashboard.availableRatio)
     }
 
-    private var accent: Color {
-        Color(nsColor: Theme.current.color(for: level, dark: false))
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: 24) {
             header
-            usageSummary
-            Divider()
+            summary
             metrics
-            Divider()
             trend
             footer
         }
-        .padding(.horizontal, 38)
-        .padding(.vertical, 32)
-        .frame(width: 720, height: 520, alignment: .topLeading)
-        .foregroundStyle(Color(nsColor: .labelColor))
-        .background(Color(nsColor: .windowBackgroundColor))
-        .overlay(alignment: .top) {
-            accent.frame(height: 6)
-        }
+        .padding(.horizontal, 34)
+        .padding(.top, 30)
+        .padding(.bottom, 26)
+        .frame(width: 680, alignment: .topLeading)
+        .background(
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .fill(Color.white)
+                .shadow(color: Color.black.opacity(0.08), radius: 24, x: 0, y: 10)
+        )
+        .padding(28)
+        .background(backdrop)
+        .foregroundStyle(.primary)
         .environment(\.colorScheme, .light)
     }
 
+    private var backdrop: some View {
+        LinearGradient(
+            colors: [Color(white: 0.965), Color(white: 0.9)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
     private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 5) {
+        HStack(alignment: .center, spacing: 12) {
+            BrandMark(size: 40)
+            VStack(alignment: .leading, spacing: 3) {
                 Text("MyToken 用量")
-                    .font(.system(size: 24, weight: .bold))
-                Text("本月积分概览")
+                    .font(.system(size: 20, weight: .bold))
+                Text("\(monthTitle) · 第 \(dashboard.dayOfMonth)/\(dashboard.currentMonthTotalDays) 天")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(PanelColor.secondary)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
             }
             Spacer()
-            Text(level.label)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(accent)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(accent.opacity(0.13), in: Capsule())
+            StatusPill(level: level, fontSize: 13)
         }
     }
 
-    private var usageSummary: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .lastTextBaseline, spacing: 7) {
-                Text(shareCredits(dashboard.creditUsed))
-                    .font(.system(size: 42, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                Text("/ \(shareCredits(dashboard.monthlyQuotaCredit)) 积分")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(PanelColor.secondary)
-                Spacer()
-                Text(sharePercent(dashboard.usedRatio))
-                    .font(.system(size: 20, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(accent)
-            }
-
-            GeometryReader { geometry in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(PanelColor.secondary.opacity(0.14))
-                    Capsule()
-                        .fill(accent)
-                        .frame(width: max(8, geometry.size.width * min(1, dashboard.usedRatio / 100)))
-                    Rectangle()
-                        .fill(PanelColor.primary.opacity(0.52))
-                        .frame(width: 2, height: 18)
-                        .offset(x: geometry.size.width * dashboard.monthProgress - 1)
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .lastTextBaseline, spacing: 0) {
+                HStack(alignment: .lastTextBaseline, spacing: 8) {
+                    Text(UsageFormat.credits(dashboard.creditUsed))
+                        .font(.system(size: 52, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                    Text("/ \(UsageFormat.credits(dashboard.monthlyQuotaCredit)) 积分")
+                        .font(.system(size: 17, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 16)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("已用")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    Text(UsageFormat.percent(dashboard.usedRatio))
+                        .font(.system(size: 30, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
                 }
             }
-            .frame(height: 12)
 
-            HStack {
-                Text("剩余 \(shareCredits(dashboard.creditAvailable)) 积分（\(sharePercent(dashboard.availableRatio))）")
-                    .font(.system(size: 13, weight: .medium))
-                Spacer()
-                Text("竖线表示本月时间进度")
-                    .font(.system(size: 11))
-                    .foregroundStyle(PanelColor.secondary)
-            }
+            UsageBar(
+                usedFraction: dashboard.usedRatio / 100,
+                timeFraction: dashboard.monthProgress,
+                height: 14
+            )
+
+            UsageBarCaption(dashboard: dashboard, fontSize: 13)
         }
     }
 
     private var metrics: some View {
-        HStack(alignment: .top, spacing: 24) {
-            metric(
-                title: "消耗节奏",
-                value: paceText,
-                detail: "本月第 \(dashboard.dayOfMonth)/\(dashboard.currentMonthTotalDays) 天",
-                tone: paceTone
-            )
-            metric(
-                title: "月末预计",
-                value: shareCredits(dashboard.projectedMonthEnd),
-                detail: dashboard.projectedMonthEnd > dashboard.monthlyQuotaCredit
-                    ? "预计超额 \(shareCredits(dashboard.projectedMonthEnd - dashboard.monthlyQuotaCredit))"
-                    : "按当前速度可控",
-                tone: dashboard.projectedMonthEnd > dashboard.monthlyQuotaCredit
-                    ? Color(nsColor: Theme.current.color(for: .critical, dark: false))
-                    : PanelColor.primary
-            )
-            metric(
-                title: "较上月同期",
-                value: comparisonValue,
-                detail: comparisonDetail,
-                tone: comparisonTone
-            )
+        let comparison = dashboard.comparisonMetric
+            ?? MetricItem(title: "较上月同期", value: "暂无数据", detail: "等待同期数据")
+        let items = [dashboard.paceMetric, dashboard.projectionMetric, comparison]
+        return HStack(alignment: .top, spacing: 12) {
+            ForEach(items) { item in
+                MetricTile(item: item, large: true)
+            }
         }
-    }
-
-    private func metric(title: String, value: String, detail: String, tone: Color) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(PanelColor.secondary)
-            Text(value)
-                .font(.system(size: 20, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(tone)
-            Text(detail)
-                .font(.system(size: 11))
-                .foregroundStyle(PanelColor.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var trend: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
                 Text("本月累计消耗")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                 Spacer()
-                Text("实线：实际 · 虚线：匀速 · 竖线：数据日期")
-                    .font(.system(size: 10))
-                    .foregroundStyle(PanelColor.secondary)
+                if !series.isEmpty {
+                    TrendLegend(fontSize: 12)
+                }
             }
-            TrendChart(series: series, dashboard: dashboard, accent: accent)
+            TrendChart(series: series, dashboard: dashboard, style: .share)
         }
+        .cardBackground(radius: 16, padding: EdgeInsets(top: 16, leading: 18, bottom: 14, trailing: 18))
     }
 
     private var footer: some View {
-        HStack {
+        HStack(spacing: 6) {
             Text("数据日期 \(dashboard.currentDate)")
+                .monospacedDigit()
             Spacer()
+            BrandMark(size: 14)
             Text("由 MytokenBar 生成")
         }
-        .font(.system(size: 10, weight: .medium))
-        .foregroundStyle(PanelColor.secondary)
+        .font(.system(size: 11, weight: .medium))
+        .foregroundStyle(.secondary)
     }
 
-    private var paceText: String {
-        let delta = dashboard.paceDelta * 100
-        if abs(delta) < 2 { return "与天数持平" }
-        return String(format: "%@ %.0f%%", delta > 0 ? "超支" : "节省", abs(delta))
-    }
-
-    private var paceTone: Color {
-        let delta = dashboard.paceDelta * 100
-        if delta > 8 { return Color(nsColor: Theme.current.color(for: .critical, dark: false)) }
-        if delta > 2 { return Color(nsColor: Theme.current.color(for: .warning, dark: false)) }
-        if delta < -2 { return Color(nsColor: Theme.current.positive.light) }
-        return PanelColor.primary
-    }
-
-    private var comparisonValue: String {
-        guard let delta = dashboard.lastMonthDelta else { return "暂无数据" }
-        return String(format: "%@%.1f%%", delta >= 0 ? "+" : "", delta)
-    }
-
-    private var comparisonDetail: String {
-        guard let ratio = dashboard.lastMonthSamePeriodUsedRatio else { return "等待同期数据" }
-        return "上月同期 \(sharePercent(ratio))"
-    }
-
-    private var comparisonTone: Color {
-        guard let delta = dashboard.lastMonthDelta else { return PanelColor.primary }
-        return delta > 0
-            ? Color(nsColor: Theme.current.color(for: .warning, dark: false))
-            : Color(nsColor: Theme.current.positive.light)
+    private var monthTitle: String {
+        let parts = dashboard.currentDate.split(separator: "-").compactMap { Int($0) }
+        guard parts.count >= 2 else { return dashboard.currentDate }
+        return "\(parts[0]) 年 \(parts[1]) 月"
     }
 }
 

@@ -1,17 +1,6 @@
 import AppKit
 
-func nordColor(_ hex: UInt32) -> NSColor {
-    NSColor(
-        srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
-        green: CGFloat((hex >> 8) & 0xFF) / 255,
-        blue: CGFloat(hex & 0xFF) / 255,
-        alpha: 1
-    )
-}
-
-let nordHealthy = (light: nordColor(0x7D9E68), dark: nordColor(0xA3BE8C))
-let nordWarning = (light: nordColor(0xC3922F), dark: nordColor(0xEBCB8B))
-let nordCritical = (light: nordColor(0xB0555F), dark: nordColor(0xC97F87))
+// 与 Sources/MytokenBar/Theme.swift 的黑白配色保持一致（无状态色）
 
 struct Swatch {
     let group: String
@@ -51,34 +40,32 @@ func resolvedHex(_ color: NSColor, dark: Bool) -> String {
     return output
 }
 
+func ink(_ alpha: CGFloat) -> (light: NSColor, dark: NSColor) {
+    (NSColor(white: 0, alpha: alpha), NSColor(white: 1, alpha: alpha))
+}
+
 let swatches: [Swatch] = [
-    Swatch("菜单栏图标", "进度条填充 · 充足 >50%", light: nordHealthy.light, dark: nordHealthy.dark),
-    Swatch("菜单栏图标", "进度条填充 · 偏紧 20-50%", light: nordWarning.light, dark: nordWarning.dark),
-    Swatch("菜单栏图标", "进度条填充 · 告急 <20%", light: nordCritical.light, dark: nordCritical.dark),
-    Swatch("菜单栏图标", "进度条底槽",
-           light: NSColor(white: 0, alpha: 0.15), dark: NSColor(white: 1, alpha: 0.22)),
-    Swatch("菜单栏图标", "百分比文字", .labelColor),
-    Swatch("菜单栏图标", "百分比文字 · 告急", light: nordCritical.light, dark: nordCritical.dark),
+    Swatch("菜单栏图标（模板图，系统着色）", "电池外框 / 电极", light: ink(0.4).light, dark: ink(0.4).dark),
+    Swatch("菜单栏图标（模板图，系统着色）", "电量填充 · 数字", light: ink(1).light, dark: ink(1).dark),
 
-    Swatch("面板 · 强调", "状态徽章文字/底色", light: nordWarning.light, dark: nordWarning.dark),
-    Swatch("面板 · 强调", "大进度条填充", light: nordCritical.light, dark: nordCritical.dark),
-    Swatch("面板 · 强调", "大进度条底槽", NSColor.secondaryLabelColor.withAlphaComponent(0.15)),
-    Swatch("面板 · 强调", "时间进度竖线", NSColor.labelColor.withAlphaComponent(0.55)),
-    Swatch("面板 · 强调", "指标 · 正向", light: nordHealthy.light, dark: nordHealthy.dark),
-    Swatch("面板 · 强调", "指标 · 警示", light: nordWarning.light, dark: nordWarning.dark),
-    Swatch("面板 · 强调", "指标 · 超额", light: nordCritical.light, dark: nordCritical.dark),
+    Swatch("面板", "状态标签底色 · 充足", light: ink(0.07).light, dark: ink(0.07).dark),
+    Swatch("面板", "状态标签底色 · 偏紧", light: ink(0.13).light, dark: ink(0.13).dark),
+    Swatch("面板", "状态标签底色 · 告急（反白）", light: ink(0.85).light, dark: ink(0.85).dark),
+    Swatch("面板", "进度条底槽", light: ink(0.09).light, dark: ink(0.09).dark),
+    Swatch("面板", "进度条填充 · 起点", light: ink(0.4).light, dark: ink(0.4).dark),
+    Swatch("面板", "进度条填充 · 终点", light: ink(0.78).light, dark: ink(0.78).dark),
+    Swatch("面板", "时间进度刻度", light: ink(1).light, dark: ink(1).dark),
+    Swatch("面板", "分组卡片底色", light: ink(0.045).light, dark: ink(0.045).dark),
 
-    Swatch("面板 · 趋势图", "折线/端点", light: nordCritical.light, dark: nordCritical.dark),
-    Swatch("面板 · 趋势图", "渐变顶部", light: nordCritical.light.withAlphaComponent(0.28), dark: nordCritical.dark.withAlphaComponent(0.28)),
-    Swatch("面板 · 趋势图", "渐变底部", light: nordCritical.light.withAlphaComponent(0.02), dark: nordCritical.dark.withAlphaComponent(0.02)),
-    Swatch("面板 · 趋势图", "匀速基准虚线", NSColor.secondaryLabelColor.withAlphaComponent(0.45)),
-    Swatch("面板 · 趋势图", "网格线", NSColor.secondaryLabelColor.withAlphaComponent(0.12)),
+    Swatch("面板 · 趋势图", "折线 / 端点", light: ink(1).light, dark: ink(1).dark),
+    Swatch("面板 · 趋势图", "面积渐变顶部", light: ink(0.14).light, dark: ink(0.14).dark),
+    Swatch("面板 · 趋势图", "匀速基准虚线", light: ink(0.32).light, dark: ink(0.32).dark),
+    Swatch("面板 · 趋势图", "网格线", light: ink(0.07).light, dark: ink(0.07).dark),
 
-    Swatch("面板 · 中性", "主文字 primary", .labelColor),
-    Swatch("面板 · 中性", "次要文字 secondary", .secondaryLabelColor),
-    Swatch("面板 · 中性", "三级文字 tertiary", .tertiaryLabelColor),
-    Swatch("面板 · 中性", "分隔线", .separatorColor),
-    Swatch("面板 · 中性", "面板背景", .windowBackgroundColor)
+    Swatch("文字", "主文字 primary", .labelColor),
+    Swatch("文字", "次要文字 secondary", .secondaryLabelColor),
+    Swatch("文字", "三级文字 tertiary", .tertiaryLabelColor),
+    Swatch("文字", "面板背景", .windowBackgroundColor)
 ]
 
 let rowHeight: CGFloat = 30

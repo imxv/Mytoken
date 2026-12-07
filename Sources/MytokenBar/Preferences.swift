@@ -117,6 +117,23 @@ enum Preferences {
             UserDefaults.standard.set(newValue.rawValue, forKey: positionKey)
         }
     }
+
+    private static let panelThemeKey = "panelTheme"
+    private static var cachedPanelTheme: PanelTheme?
+
+    static var panelTheme: PanelTheme {
+        get {
+            if let cached = cachedPanelTheme { return cached }
+            let value = UserDefaults.standard.string(forKey: panelThemeKey)
+                .flatMap(PanelTheme.init(rawValue:)) ?? .system
+            cachedPanelTheme = value
+            return value
+        }
+        set {
+            cachedPanelTheme = newValue
+            UserDefaults.standard.set(newValue.rawValue, forKey: panelThemeKey)
+        }
+    }
 }
 
 enum LoginItem {

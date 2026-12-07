@@ -14,10 +14,11 @@ final class UsageViewModel: ObservableObject {
 
     init() {}
 
-    init(preview dashboard: Dashboard, series: [HistoryPoint]) {
+    init(preview dashboard: Dashboard?, series: [HistoryPoint], error: String? = nil) {
         self.dashboard = dashboard
         self.series = series
-        self.lastUpdated = Date()
+        self.lastError = error
+        self.lastUpdated = dashboard == nil ? nil : Date()
     }
 
     var level: UsageLevel? {

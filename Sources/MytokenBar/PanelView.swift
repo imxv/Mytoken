@@ -1,60 +1,20 @@
+import AppKit
 import SwiftUI
-
-private let creditFormatter: NumberFormatter = {
-    let formatter = NumberFormatter()
-    formatter.numberStyle = .decimal
-    formatter.maximumFractionDigits = 1
-    formatter.minimumFractionDigits = 0
-    return formatter
-}()
-
-private func credits(_ value: Double) -> String {
-    creditFormatter.string(from: NSNumber(value: value)) ?? "\(Int(value))"
-}
-
-private func percent(_ value: Double) -> String {
-    String(format: "%.1f%%", value)
-}
-
-extension UsageLevel {
-    var color: Color { Color(nsColor: Theme.current.dynamicColor(for: self)) }
-
-    var label: String {
-        switch self {
-        case .healthy: return "充足"
-        case .warning: return "偏紧"
-        case .critical: return "告急"
-        }
-    }
-}
-
-extension Theme {
-    var positiveTint: Color { Color(nsColor: positiveColor) }
-    var neutralTint: Color { Color(nsColor: neutralColor) }
-}
-
-enum PanelColor {
-    static let primary = Color(nsColor: .labelColor)
-    static let secondary = Color(nsColor: .secondaryLabelColor)
-    static let tertiary = Color(nsColor: .tertiaryLabelColor)
-    static let separator = Color(nsColor: .separatorColor)
-}
 
 struct PanelView: View {
     @ObservedObject var model: UsageViewModel
-    let onRefresh: () -> Void
-    let onSaveImage: () -> Bool
+    let actions: PanelActions
 
-    @State private var exportFeedback: String?
+    @State private var moreButtonFrame: CGRect = .zero
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
+            header
+
             if let dashboard = model.dashboard {
-                header(dashboard)
-                gauge(dashboard)
+                summary(dashboard)
                 metrics(dashboard)
-                Divider().padding(.vertical, 1)
-                chartSection(dashboard)
+                chartCard(dashboard)
             } else if let error = model.lastError {
                 errorState(error)
             } else {
@@ -70,256 +30,240 @@ struct PanelView: View {
         .padding(.horizontal, 14)
         .padding(.top, 12)
         .padding(.bottom, 10)
-        .frame(width: 296, alignment: .leading)
-        .foregroundStyle(PanelColor.primary)
+        .frame(width: 300, alignment: .leading)
+        .foregroundStyle(.primary)
     }
 
-    private func header(_ dashboard: Dashboard) -> some View {
-        HStack(alignment: .firstTextBaseline) {
+    // MARK: Header
+
+    private var header: some View {
+        HStack(spacing: 7) {
+            BrandMark(size: 18)
             Text("MyToken 用量")
                 .font(.system(size: 13, weight: .semibold))
-            Spacer()
+            Spacer(minLength: 8)
             if let level = model.level {
-                Text(level.label)
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(level.color)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(level.color.opacity(0.14), in: Capsule())
+                StatusPill(level: level)
             }
         }
     }
 
-    private func gauge(_ dashboard: Dashboard) -> some View {
-        let level = UsageLevel.from(availableRatio: dashboard.availableRatio)
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(credits(dashboard.creditUsed))
-                    .font(.system(size: 24, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                Text("/ \(credits(dashboard.monthlyQuotaCredit)) 积分")
-                    .font(.system(size: 11))
-                    .foregroundStyle(PanelColor.secondary)
-                Spacer()
-                Text(percent(dashboard.usedRatio))
-                    .font(.system(size: 12, weight: .medium))
-                    .monospacedDigit()
-                    .foregroundStyle(level.color)
-            }
+    // MARK: Summary
 
-            GeometryReader { geometry in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(PanelColor.secondary.opacity(0.15))
-                    Capsule()
-                        .fill(level.color)
-                        .frame(width: max(6, geometry.size.width * min(1, dashboard.usedRatio / 100)))
-                    Rectangle()
-                        .fill(PanelColor.primary.opacity(0.55))
-                        .frame(width: 1.5, height: 12)
-                        .offset(x: geometry.size.width * dashboard.monthProgress - 0.75)
+    private func summary(_ dashboard: Dashboard) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(alignment: .lastTextBaseline, spacing: 0) {
+                HStack(alignment: .lastTextBaseline, spacing: 4) {
+                    Text(UsageFormat.credits(dashboard.creditUsed))
+                        .font(.system(size: 28, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                    Text("/ \(UsageFormat.credits(dashboard.monthlyQuotaCredit)) 积分")
+                        .font(.system(size: 11, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text("已用")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    Text(UsageFormat.percent(dashboard.usedRatio))
+                        .font(.system(size: 17, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
                 }
             }
-            .frame(height: 8)
 
-            HStack(spacing: 4) {
-                Text("剩余 \(credits(dashboard.creditAvailable))")
-                    .font(.system(size: 11, weight: .medium))
-                Text("(\(percent(dashboard.availableRatio)))")
-                    .font(.system(size: 11))
-                    .foregroundStyle(PanelColor.secondary)
-                Spacer()
-                Text("竖线 = 本月时间进度")
-                    .font(.system(size: 9))
-                    .foregroundStyle(PanelColor.tertiary)
-            }
+            UsageBar(
+                usedFraction: dashboard.usedRatio / 100,
+                timeFraction: dashboard.monthProgress
+            )
+
+            UsageBarCaption(dashboard: dashboard)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("本月用量")
+        .accessibilityValue(summaryAccessibilityValue(dashboard))
     }
+
+    private func summaryAccessibilityValue(_ dashboard: Dashboard) -> String {
+        let remaining = dashboard.creditAvailable < 0
+            ? "已超额 \(UsageFormat.credits(-dashboard.creditAvailable)) 积分"
+            : "剩余 \(UsageFormat.credits(dashboard.creditAvailable)) 积分"
+        return "已用 \(UsageFormat.credits(dashboard.creditUsed)) 积分，共 \(UsageFormat.credits(dashboard.monthlyQuotaCredit)) 积分，占 \(UsageFormat.percent(dashboard.usedRatio))；\(remaining)；本月时间已过 \(dashboard.monthProgressPercent)%"
+    }
+
+    // MARK: Metrics
 
     private func metrics(_ dashboard: Dashboard) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            metric(
-                title: "消耗节奏",
-                value: paceText(dashboard),
-                tone: paceTone(dashboard),
-                detail: "本月第 \(dashboard.dayOfMonth)/\(dashboard.currentMonthTotalDays) 天"
-            )
-            metric(
-                title: "月末预计",
-                value: credits(dashboard.projectedMonthEnd),
-                tone: dashboard.projectedMonthEnd > dashboard.monthlyQuotaCredit
-                    ? UsageLevel.critical.color
-                    : PanelColor.secondary,
-                detail: dashboard.projectedMonthEnd > dashboard.monthlyQuotaCredit
-                    ? "将超额 \(credits(dashboard.projectedMonthEnd - dashboard.monthlyQuotaCredit))"
-                    : "按当前速度可控"
-            )
-            if let delta = dashboard.lastMonthDelta, let lastRatio = dashboard.lastMonthSamePeriodUsedRatio {
-                metric(
-                    title: "较上月同期",
-                    value: String(format: "%@%.1f%%", delta >= 0 ? "+" : "", delta),
-                    tone: delta >= 0 ? UsageLevel.warning.color : Theme.current.positiveTint,
-                    detail: "上月 \(percent(lastRatio))"
-                )
+        let items = [dashboard.paceMetric, dashboard.projectionMetric, dashboard.comparisonMetric]
+            .compactMap { $0 }
+        return HStack(alignment: .top, spacing: 6) {
+            ForEach(items) { item in
+                MetricTile(item: item)
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func metric(title: String, value: String, tone: Color, detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(.system(size: 9))
-                .foregroundStyle(PanelColor.tertiary)
-                .lineLimit(1)
-            Text(value)
-                .font(.system(size: 12, weight: .semibold))
-                .monospacedDigit()
-                .foregroundStyle(tone)
-                .lineLimit(1)
-            Text(detail)
-                .font(.system(size: 9))
-                .foregroundStyle(PanelColor.secondary)
-                .lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
+    // MARK: Chart
 
-    private func paceText(_ dashboard: Dashboard) -> String {
-        let delta = dashboard.paceDelta * 100
-        if abs(delta) < 2 { return "与天数持平" }
-        return String(format: "%@ %.0f%%", delta > 0 ? "超支" : "节省", abs(delta))
-    }
-
-    private func paceTone(_ dashboard: Dashboard) -> Color {
-        let delta = dashboard.paceDelta * 100
-        if delta > 8 { return UsageLevel.critical.color }
-        if delta > 2 { return UsageLevel.warning.color }
-        if delta < -2 { return Theme.current.positiveTint }
-        return PanelColor.secondary
-    }
-
-    private func chartSection(_ dashboard: Dashboard) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+    private func chartCard(_ dashboard: Dashboard) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text("本月累计消耗")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(PanelColor.secondary)
+                    .font(.system(size: 11, weight: .semibold))
+                    .accessibilityHidden(true)
                 Spacer()
-                Text("实线：实际 · 虚线：匀速 · 竖线：\(dashboard.isCurrentDate ? "今天" : "数据日期")")
-                    .font(.system(size: 8))
-                    .foregroundStyle(PanelColor.secondary)
+                if !model.series.isEmpty {
+                    TrendLegend()
+                }
             }
-            TrendChart(
-                series: model.series,
-                dashboard: dashboard,
-                accent: UsageLevel.from(availableRatio: dashboard.availableRatio).color
-            )
+            TrendChart(series: model.series, dashboard: dashboard)
         }
+        .cardBackground(
+            radius: 10,
+            padding: EdgeInsets(top: 9, leading: 10, bottom: 8, trailing: 10)
+        )
     }
+
+    // MARK: States
 
     private var loadingState: some View {
         HStack(spacing: 8) {
             ProgressView().controlSize(.small)
             Text("正在读取用量…")
                 .font(.system(size: 12))
-                .foregroundStyle(PanelColor.secondary)
+                .foregroundStyle(.secondary)
         }
-        .frame(height: 120)
-        .frame(maxWidth: .infinity, alignment: .center)
+        .frame(maxWidth: .infinity, minHeight: 140)
+        .cardBackground()
     }
 
     private func errorState(_ message: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("读取失败", systemImage: "exclamationmark.triangle.fill")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(UsageLevel.warning.color)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 9) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 12, weight: .semibold))
+                    .frame(width: 28, height: 28)
+                    .background(Color.primary.opacity(0.08), in: Circle())
+                    .accessibilityHidden(true)
+                Text("读取失败")
+                    .font(.system(size: 13, weight: .semibold))
+            }
             Text(message)
                 .font(.system(size: 11))
-                .foregroundStyle(PanelColor.secondary)
+                .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Button("重试", action: onRefresh)
+            Button("重试", action: actions.refresh)
                 .controlSize(.small)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 6)
+        .cardBackground(radius: 10, padding: EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
     }
 
+    /// 已有数据但最近一次刷新失败：标题一行说明状态，下面是错误原因的第一行，完整内容放在悬停提示里。
     private func warningBanner(_ message: String) -> some View {
-        HStack(alignment: .top, spacing: 5) {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: "exclamationmark.circle.fill")
-                .font(.system(size: 9))
-            Text("刷新失败，展示上次数据 · \(message)")
-                .font(.system(size: 9))
-                .lineLimit(2)
+                .font(.system(size: 11, weight: .semibold))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("刷新失败，显示的是上次数据")
+                    .font(.system(size: 11, weight: .semibold))
+                Text(message.components(separatedBy: "\n").first ?? message)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .foregroundStyle(UsageLevel.warning.color)
-        .padding(.top, 2)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .help(message)
+        .accessibilityElement(children: .combine)
     }
+
+    // MARK: Footer
 
     private var footer: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 2) {
+            Text(updatedText)
+                .font(.system(size: 10))
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Spacer(minLength: 6)
+            FooterIconButton(systemName: "square.and.arrow.down", help: "保存用量图", action: actions.saveImage)
+                .disabled(model.dashboard == nil)
             if model.isRefreshing {
-                ProgressView().controlSize(.small).scaleEffect(0.55).frame(width: 12, height: 12)
-            }
-            if let exportFeedback {
-                Label(exportFeedback, systemImage: "checkmark.circle.fill")
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(Theme.current.positiveTint)
-                    .transition(.opacity)
+                ProgressView()
+                    .controlSize(.small)
+                    .scaleEffect(0.6)
+                    .frame(width: 26, height: 22)
+                    .accessibilityLabel("正在刷新")
             } else {
-                Text(updatedText)
-                    .font(.system(size: 9))
-                    .foregroundStyle(PanelColor.tertiary)
-                    .lineLimit(1)
+                FooterIconButton(systemName: "arrow.clockwise", help: "立即刷新", action: actions.refresh)
             }
-            Spacer()
-            footerButton(systemName: "square.and.arrow.down", help: "保存用量图", disabled: model.dashboard == nil) {
-                if onSaveImage() {
-                    showExportFeedback("已保存用量图")
-                }
-            }
-            footerButton(systemName: "arrow.clockwise", help: "立即刷新", action: onRefresh)
+            FooterIconButton(systemName: "ellipsis", help: "设置", action: { actions.showMenu(moreButtonFrame) })
+                .background(
+                    GeometryReader { proxy in
+                        Color.clear.preference(key: MoreButtonFrameKey.self, value: proxy.frame(in: .global))
+                    }
+                )
         }
-        .padding(.top, 4)
-        .overlay(alignment: .top) {
-            Divider().opacity(0.6)
-        }
-    }
-
-    private func footerButton(
-        systemName: String,
-        help: String,
-        disabled: Bool = false,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Image(systemName: systemName)
-                .font(.system(size: 10, weight: .semibold))
-                .frame(width: 24, height: 22)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(disabled ? PanelColor.tertiary : PanelColor.secondary)
-        .disabled(disabled)
-        .help(help)
-        .accessibilityLabel(help)
-    }
-
-    private func showExportFeedback(_ message: String) {
-        withAnimation(.easeOut(duration: 0.16)) {
-            exportFeedback = message
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
-            guard exportFeedback == message else { return }
-            withAnimation(.easeIn(duration: 0.16)) {
-                exportFeedback = nil
-            }
-        }
+        .onPreferenceChange(MoreButtonFrameKey.self) { moreButtonFrame = $0 }
+        // 让按钮图标与上方内容右缘对齐，悬停底色向外延伸。
+        .padding(.trailing, -6)
     }
 
     private var updatedText: String {
         guard let updated = model.lastUpdated else { return "尚未更新" }
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm:ss"
-        return "更新于 \(formatter.string(from: updated)) · 每 \(Preferences.refreshMinutes) 分钟自动刷新"
+        return "\(UsageFormat.time(updated)) 更新 · 每 \(Preferences.refreshMinutes) 分钟自动刷新"
+    }
+}
+
+private struct MoreButtonFrameKey: PreferenceKey {
+    static let defaultValue: CGRect = .zero
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
+        value = nextValue()
+    }
+}
+
+private struct FooterIconButton: View {
+    let systemName: String
+    let help: String
+    let action: () -> Void
+
+    @State private var hovering = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 11, weight: .semibold))
+                .frame(width: 26, height: 22)
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(Color.primary.opacity(hovering && isEnabled ? 0.09 : 0))
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .opacity(isEnabled ? 1 : 0.4)
+        .onHover { hovering = $0 }
+        // 面板隐藏或设置菜单弹出时收不到鼠标移出事件，这里手动复位悬停状态。
+        .onReceive(NotificationCenter.default.publisher(for: StatusPanelController.didCloseNotification)) { _ in
+            hovering = false
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)) { _ in
+            hovering = false
+        }
+        .help(help)
+        .accessibilityLabel(help)
     }
 }
