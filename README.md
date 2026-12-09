@@ -63,6 +63,12 @@ MytokenBar 是一个 macOS 菜单栏应用，用于快速查看 MyToken 月度�
 brew tap imxv/mytoken https://github.com/imxv/Mytoken.git
 ```
 
+Homebrew 7 起默认不加载第三方 tap 中的软件，需要先信任本 Cask（只信任这一个 Cask，同样只需执行一次；更早版本的 Homebrew 没有这个命令，跳过即可）：
+
+```bash
+brew trust --cask imxv/mytoken/mytokenbar
+```
+
 然后安装：
 
 ```bash
