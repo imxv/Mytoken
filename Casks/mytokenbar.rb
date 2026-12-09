@@ -1,6 +1,6 @@
 cask "mytokenbar" do
-  version "1.2.0"
-  sha256 "78f64679e0726bf136650b18d647b2371746fb46b0a1702f689eae7e1ea23de5"
+  version "1.3.0"
+  sha256 "10cf3467635228fff3a1963e3258fd028daca2d21ab666daec6e97a736177c07"
 
   url "https://github.com/imxv/Mytoken/releases/download/v#{version}/MytokenBar-v#{version}-macos-arm64.zip"
   name "MytokenBar"
